@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Auto Shorts Studio - Anime Facts Generator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>⚡ Auto Shorts Studio</h1>
+    <p>Upload karakter & topik — efek kamera, SFX, BGM, dan subtitle otomatis dibuat!</p>
+  </header>
+
+  <main class="container">
+    <!-- Step 1: Karakter -->
+    <section class="card">
+      <div class="card-header">
+        <span class="badge">1</span>
+        <h2>Upload Karakter Utama</h2>
+      </div>
+      <p class="hint">Upload 1–5 pose karakter (PNG transparan atau JPG). Sistem akan otomatis mengganti pose & memberi animasi kamera (zoom, shake, pan).</p>
+      <label class="file-drop" for="charInput">
+        <span id="charLabel">📁 Pilih Gambar Karakter (Bisa Lebih dari 1)</span>
+        <input type="file" id="charInput" accept="image/*" multiple />
+      </label>
+      <div id="charPreview" class="preview-strip"></div>
+    </section>
+
+    <!-- Step 2: Topik & Naskah -->
+    <section class="card">
+      <div class="card-header">
+        <span class="badge">2</span>
+        <h2>Topik & Naskah Video</h2>
+      </div>
+      <div class="form-group">
+        <label for="hookTitle">Judul Hook Awal (Muncul 0–3 Detik Pertama)</label>
+        <input type="text" id="hookTitle" value="WOI! 5 FAKTA UNIK!" placeholder="Contoh: WOI! 5 FAKTA PSIKOLOGI!" />
+      </div>
+
+      <div class="form-group">
+        <label for="scriptInput">Naskah Poin-Poin (1 baris = 1 adegan cepat)</label>
+        <textarea id="scriptInput" rows="7" placeholder="Tulis naskah singkat per baris...">Pertama, otak kamu tetap aktif memproses memori saat kamu tertidur lelap.
+Kedua, stres berlebihan bisa menurunkan fokus dan energi tubuh secara drastis.
+Ketiga, mendengarkan musik favorit memicu hormon dopamin yang bikin bahagia.
+Keempat, kebiasaan menunda pekerjaan sering dipicu rasa takut gagal, bukan malas.
+Terakhir, tidur cukup adalah kunci utama kesehatan jantung dan mental.
+Sudah tahu sekarang? Besok kita bahas apa lagi? Follow aku ya!</textarea>
+      </div>
+      <div class="preset-row">
+        <button type="button" id="btnSampleTech" class="btn-chip">💡 Contoh: Teknologi</button>
+        <button type="button" id="btnSamplePsych" class="btn-chip">🧠 Contoh: Psikologi</button>
+        <button type="button" id="btnSampleFinance" class="btn-chip">💰 Contoh: Keuangan</button>
+      </div>
+    </section>
+
+    <!-- Step 3: Audio & Gaya -->
+    <section class="card">
+      <div class="card-header">
+        <span class="badge">3</span>
+        <h2>Audio & Gaya Visual</h2>
+      </div>
+
+      <div class="form-group">
+        <label for="voiceMode">Sumber Suara (Voiceover)</label>
+        <select id="voiceMode">
+          <option value="auto_tts">🤖 Otomatis Suara AI Browser (Tanpa Upload)</option>
+          <option value="upload_vo">🎙️ Upload File Audio VO Sendiri (.mp3 / .wav)</option>
+        </select>
+      </div>
+
+      <div id="voUploadBox" class="form-group hidden">
+        <label class="file-drop small" for="voInput">
+          <span id="voLabel">🎵 Pilih File Audio Voiceover</span>
+          <input type="file" id="voInput" accept="audio/*" />
+        </label>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="themeStyle">Tema Latar Neon</label>
+          <select id="themeStyle">
+            <option value="cyber">Cyber Neon (Ungu-Biru)</option>
+            <option value="crimson">Viral Red (Merah-Hitam)</option>
+            <option value="emerald">Matrix Tech (Hijau-Gelap)</option>
+            <option value="sunset">Anime Sunset (Oranye-Ungu)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="bgmToggle">Musik Latar & SFX</label>
+          <select id="bgmToggle">
+            <option value="on">🔊 Aktif (Beat + Whoosh + Pop)</option>
+            <option value="sfx_only">⚡ Hanya SFX (Tanpa Musik)</option>
+            <option value="off">🔇 Senyap</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 4: Preview & Export -->
+    <section class="card studio-card">
+      <div class="card-header">
+        <span class="badge">4</span>
+        <h2>Preview & Render Video (9:16)</h2>
+      </div>
+
+      <div class="canvas-wrapper">
+        <canvas id="stageCanvas" width="720" height="1280"></canvas>
+        <div id="statusBadge" class="status-pill">Siap Render</div>
+      </div>
+
+      <div class="action-buttons">
+        <button type="button" id="btnPreview" class="btn btn-secondary">▶️ Preview Animasi</button>
+        <button type="button" id="btnRender" class="btn btn-primary">🎬 Render & Download Video</button>
+      </div>
+
+      <div id="downloadArea" class="download-box hidden">
+        <p>✅ Video selesai dirender!</p>
+        <a id="downloadLink" class="btn btn-success" download="shorts-viral.webm">⬇️ Simpan Video ke HP</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>100% Client-Side Engine • Berjalan langsung di Browser Android</p>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
