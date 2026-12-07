@@ -1,0 +1,249 @@
+import { buildStoryboard } from './autoDirector.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('stageCanvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const state = { images: [], imageUrls: [], audioUrl: null, audio: null, audioContext: null, mediaSource: null, previewing: false, rendering: false, raf: 0, recorder: null, chunks: [], lastSpoken: -1, objectUrl: null };
+const W = canvas.width, H = canvas.height;
+const setStatus = (message) => { $('statusBadge').textContent = message; };
+const lines = () => $('scriptInput').value.split('\n').map(s => s.trim()).filter(Boolean);
+const prefersReducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function fitText(text, maxWidth, font) {
+  ctx.font = font;
+  const words = String(text).split(/\s+/);
+  const rows = []; let row = '';
+  for (const word of words) {
+    const next = row ? row + ' ' + word : word;
+    if (ctx.measureText(next).width > maxWidth && row) { rows.push(row); row = word; }
+    else row = next;
+  }
+  if (row) rows.push(row);
+  return rows;
+}
+
+function roundedRect(x, y, w, h, r, fill) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill();
+}
+
+function drawCover(time = 0) {
+  const theme = $('themeStyle').value;
+  const palettes = {
+    cyber: ['#080b20', '#30206b', '#05c7ff'],
+    crimson: ['#18070d', '#6d1028', '#ff375f'],
+    emerald: ['#031b18', '#075b45', '#00e6a0'],
+    sunset: ['#27102d', '#78345c', '#ff9b54']
+  };
+  const [a, b, accent] = palettes[theme] || palettes.cyber;
+  const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, a); g.addColorStop(1, b);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 0.12; ctx.strokeStyle = accent; ctx.lineWidth = 2;
+  for (let i = 0; i < 13; i++) { const x = (i * 83 + time * 8) % W; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x - 250, H); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  const glow = ctx.createRadialGradient(W * .5, H * .38, 20, W * .5, H * .38, 600);
+  glow.addColorStop(0, accent + '33'); glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+}
+
+function drawImage(img, x, y, w, h, scale = 1) {
+  const ratio = Math.min(w / img.width, h / img.height) * scale;
+  const dw = img.width * ratio, dh = img.height * ratio;
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+}
+
+function drawScene(scene, elapsed, total) {
+  const motion = prefersReducedMotion ? 0 : Math.min(1, elapsed / Math.max(.1, scene.duration));
+  drawCover(elapsed);
+  const isHook = scene.type === 'hook';
+  const accent = $('themeStyle').value === 'crimson' ? '#ff526f' : $('themeStyle').value === 'emerald' ? '#2fffc0' : $('themeStyle').value === 'sunset' ? '#ffb16b' : '#56d9ff';
+  const img = state.images.length ? state.images[(scene.charIndex || 0) % state.images.length] : null;
+  if (img) {
+    const zoom = 1 + (isHook ? .08 : .035) * Math.sin(motion * Math.PI);
+    drawImage(img, 55, 155, W - 110, 760, zoom);
+  } else {
+    ctx.textAlign = 'center'; ctx.font = '180px system-ui'; ctx.fillText(scene.icon || '✨', W / 2, 630);
+  }
+  ctx.textAlign = 'center';
+  roundedRect(70, 78, W - 140, 70, 24, 'rgba(0,0,0,.48)');
+  ctx.fillStyle = accent; ctx.font = 'bold 30px system-ui'; ctx.fillText('AUTO SHORTS STUDIO', W / 2, 123);
+  const badgeW = Math.min(W - 100, Math.max(220, ctx.measureText(scene.callout || '').width + 64));
+  roundedRect((W - badgeW) / 2, 900, badgeW, 58, 18, accent);
+  ctx.fillStyle = '#07111b'; ctx.font = 'bold 25px system-ui'; ctx.fillText(scene.callout || 'FAKTA', W / 2, 938);
+  const font = isHook ? '900 58px system-ui' : '800 42px system-ui';
+  const rows = fitText(scene.text, W - 100, font);
+  const lineHeight = isHook ? 68 : 54;
+  const boxH = rows.length * lineHeight + 54;
+  roundedRect(42, 980 - boxH / 2, W - 84, boxH, 26, 'rgba(2,5,15,.86)');
+  ctx.fillStyle = '#fff'; ctx.font = font;
+  rows.forEach((row, i) => {
+    ctx.shadowColor = accent; ctx.shadowBlur = 12;
+    ctx.fillText(row, W / 2, 980 - (rows.length - 1) * lineHeight / 2 + i * lineHeight);
+  });
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.font = '22px system-ui';
+  ctx.fillText('FAKTA • CERITA • PENGETAHUAN', W / 2, 1195);
+  ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(55, 1230, W - 110, 8);
+  ctx.fillStyle = accent; ctx.fillRect(55, 1230, (W - 110) * Math.max(0, Math.min(1, total ? (scene.startTime + elapsed) / total : 0)), 8);
+}
+
+function makeTimeline(duration = null) {
+  return buildStoryboard($('hookTitle').value, $('scriptInput').value, duration);
+}
+
+function speakScene(scene) {
+  if (!('speechSynthesis' in window) || $('voiceMode').value !== 'auto_tts' || state.audio) return;
+  speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(scene.text);
+  utterance.lang = 'id-ID'; utterance.rate = 1.08; utterance.pitch = 1.03;
+  const voices = speechSynthesis.getVoices();
+  utterance.voice = voices.find(v => /^id(-|_)/i.test(v.lang)) || null;
+  speechSynthesis.speak(utterance);
+}
+
+function stopPreview() {
+  state.previewing = false; cancelAnimationFrame(state.raf);
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (state.audio) { state.audio.pause(); state.audio.currentTime = 0; }
+}
+
+function startPreview() {
+  if (state.rendering) return;
+  stopPreview(); state.previewing = true; state.lastSpoken = -1;
+  const duration = state.audio?.duration && Number.isFinite(state.audio.duration) ? state.audio.duration : null;
+  const board = makeTimeline(duration);
+  const start = performance.now();
+  if (state.audio) { state.audio.currentTime = 0; state.audio.play().catch(() => setStatus('Ketuk layar untuk audio')); }
+  setStatus('Preview berjalan');
+  const tick = (now) => {
+    if (!state.previewing) return;
+    const t = (now - start) / 1000;
+    const scene = board.scenes.find(s => t >= s.startTime && t < s.endTime);
+    if (!scene) { if (t >= board.totalDuration) { stopPreview(); setStatus('Preview selesai'); return; } }
+    else {
+      drawScene(scene, t - scene.startTime, board.totalDuration);
+      if (scene.index !== state.lastSpoken) { state.lastSpoken = scene.index; if (!state.audio) speakScene(scene); }
+    }
+    state.raf = requestAnimationFrame(tick);
+  };
+  state.raf = requestAnimationFrame(tick);
+}
+
+function audioContext() {
+  if (!state.audioContext) state.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  return state.audioContext;
+}
+
+async function renderVideo() {
+  if (state.rendering || state.previewing) stopPreview();
+  if (!canvas.captureStream || !window.MediaRecorder) {
+    setStatus('Browser tidak mendukung ekspor video'); alert('Browser ini belum mendukung Canvas captureStream / MediaRecorder. Coba Chrome versi terbaru.'); return;
+  }
+  if (!$('scriptInput').value.trim()) { alert('Isi naskah terlebih dahulu.'); return; }
+  const voiceMode = $('voiceMode').value;
+  if (voiceMode === 'upload_vo' && !state.audio) { alert('Pilih file voice-over terlebih dahulu, atau ubah Sumber Suara ke Otomatis.'); return; }
+  if (voiceMode === 'auto_tts' && !state.audio) {
+    const proceed = confirm('Catatan: suara AI bawaan browser hanya bisa diputar saat preview dan tidak dapat direkam secara konsisten ke file video. Video ekspor akan berisi musik/SFX, tanpa narasi. Lanjutkan?');
+    if (!proceed) return;
+  }
+  state.rendering = true; $('btnRender').disabled = true; $('btnPreview').disabled = true;
+  $('downloadArea').classList.add('hidden'); setStatus('Menyiapkan render…');
+  let audioCtx, destination, bgmGain, oscillator, mediaStream, recorder;
+  try {
+    const audioDuration = state.audio ? state.audio.duration : null;
+    const board = makeTimeline(audioDuration);
+    const duration = board.totalDuration;
+    audioCtx = audioContext(); await audioCtx.resume();
+    destination = audioCtx.createMediaStreamDestination();
+    bgmGain = audioCtx.createGain(); bgmGain.gain.value = $('bgmToggle').value === 'on' ? 0.035 : 0;
+    bgmGain.connect(destination);
+    if ($('bgmToggle').value !== 'off') {
+      oscillator = audioCtx.createOscillator(); oscillator.type = 'sine'; oscillator.frequency.value = 82;
+      const lfo = audioCtx.createOscillator(); const lfoGain = audioCtx.createGain();
+      lfo.frequency.value = 2.1; lfoGain.gain.value = 16; lfo.connect(lfoGain); lfoGain.connect(oscillator.frequency);
+      oscillator.connect(bgmGain); oscillator.start(); lfo.start();
+      setTimeout(() => { try { oscillator.stop(); lfo.stop(); } catch {} }, (duration + 1) * 1000);
+    }
+    if (state.audio) {
+      if (!state.mediaSource) state.mediaSource = audioCtx.createMediaElementSource(state.audio);
+      state.mediaSource.connect(destination); state.mediaSource.connect(audioCtx.destination);
+    }
+    const canvasStream = canvas.captureStream(30);
+    mediaStream = new MediaStream([...canvasStream.getVideoTracks(), ...destination.stream.getAudioTracks()]);
+    const mime = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+    recorder = new MediaRecorder(mediaStream, mime ? { mimeType: mime, videoBitsPerSecond: 5000000 } : undefined);
+    state.chunks = [];
+    recorder.ondataavailable = e => { if (e.data?.size) state.chunks.push(e.data); };
+    const finished = new Promise((resolve, reject) => { recorder.onstop = resolve; recorder.onerror = e => reject(e.error || new Error('Gagal merekam')); });
+    recorder.start(500);
+    state.audio?.pause(); if (state.audio) { state.audio.currentTime = 0; await state.audio.play(); }
+    const start = performance.now();
+    await new Promise((resolve) => {
+      const frame = (now) => {
+        const t = (now - start) / 1000;
+        const scene = board.scenes.find(s => t >= s.startTime && t < s.endTime);
+        if (scene) drawScene(scene, t - scene.startTime, duration);
+        setStatus('Merender ' + Math.min(100, Math.floor(t / duration * 100)) + '%');
+        if (t >= duration) resolve(); else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+    recorder.stop(); await finished;
+    const blob = new Blob(state.chunks, { type: recorder.mimeType || 'video/webm' });
+    if (!blob.size) throw new Error('File hasil render kosong.');
+    if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+    state.objectUrl = URL.createObjectURL(blob);
+    $('downloadLink').href = state.objectUrl;
+    $('downloadLink').download = 'auto-shorts-' + new Date().toISOString().slice(0,10) + '.webm';
+    $('downloadArea').classList.remove('hidden');
+    setStatus('Render selesai • ' + (blob.size / 1024 / 1024).toFixed(1) + ' MB');
+  } catch (error) {
+    console.error(error); setStatus('Render gagal');
+    alert('Render gagal: ' + (error?.message || 'Kesalahan tidak diketahui') + '. Coba kurangi durasi atau ukuran file audio/gambar.');
+    try { if (recorder?.state === 'recording') recorder.stop(); } catch {}
+  } finally {
+    state.audio?.pause();
+    mediaStream?.getTracks().forEach(t => t.stop());
+    destination?.stream.getTracks().forEach(t => t.stop());
+    try { oscillator?.stop(); } catch {}
+    state.rendering = false; $('btnRender').disabled = false; $('btnPreview').disabled = false;
+  }
+}
+
+function loadCharacters(files) {
+  state.imageUrls.forEach(URL.revokeObjectURL); state.imageUrls = []; state.images = [];
+  const selected = [...files].filter(f => f.type.startsWith('image/')).slice(0, 5);
+  $('charPreview').replaceChildren();
+  selected.forEach(file => {
+    const url = URL.createObjectURL(file); state.imageUrls.push(url);
+    const img = new Image(); img.onload = () => state.images.push(img); img.src = url;
+    const thumb = document.createElement('img'); thumb.src = url; thumb.alt = 'Pratinjau karakter'; $('charPreview').append(thumb);
+  });
+  $('charLabel').textContent = selected.length ? selected.length + ' gambar karakter dipilih' : '📁 Pilih Gambar Karakter';
+  if (files.length > 5) alert('Maksimal 5 gambar. Lima gambar pertama digunakan.');
+}
+
+function loadVoice(file) {
+  if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+  state.audioUrl = URL.createObjectURL(file);
+  if (state.audio) { state.audio.pause(); state.audio.removeAttribute('src'); }
+  state.audio = new Audio(state.audioUrl); state.audio.preload = 'auto';
+  state.audio.onloadedmetadata = () => { $('voLabel').textContent = file.name + ' • ' + state.audio.duration.toFixed(1) + ' detik'; setStatus('Voice-over siap'); };
+  state.audio.onerror = () => { setStatus('Audio tidak dapat dibaca'); alert('File audio tidak dapat dibaca browser. Coba MP3 atau WAV.'); };
+}
+
+$('charInput').addEventListener('change', e => loadCharacters(e.target.files));
+$('voInput').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) loadVoice(f); });
+$('voiceMode').addEventListener('change', e => $('voUploadBox').classList.toggle('hidden', e.target.value !== 'upload_vo'));
+$('btnPreview').addEventListener('click', startPreview);
+$('btnRender').addEventListener('click', renderVideo);
+$('btnSampleTech').addEventListener('click', () => { $('hookTitle').value = 'WOI! TEKNOLOGI MAKIN GILA!'; $('scriptInput').value = 'AI sekarang bisa membantu membuat gambar, suara, bahkan video dari perintah teks.\nInternet menghubungkan miliaran perangkat dalam hitungan detik.\nJangan asal klik tautan, karena penipuan digital makin canggih.\nTeknologi itu alat; cara kita memakainya yang menentukan.\nFollow untuk fakta teknologi lainnya!'; });
+$('btnSamplePsych').addEventListener('click', () => { $('hookTitle').value = 'OTAK KAMU PUNYA RAHASIA!'; $('scriptInput').value = 'Otak bisa tetap aktif memilah dan menyimpan informasi saat kamu tidur.\nStres berkepanjangan dapat mengganggu fokus dan kualitas tidur.\nMenunda tugas kadang muncul karena kita takut hasilnya tidak sempurna.\nMemecah tugas besar menjadi langkah kecil membuatnya terasa lebih mudah.\nFollow untuk bahasan psikologi berikutnya!'; });
+$('btnSampleFinance').addEventListener('click', () => { $('hookTitle').value = 'UANG KOK CEPAT HABIS?'; $('scriptInput').value = 'Pengeluaran kecil yang berulang bisa menggerus anggaran bulanan.\nCatat pengeluaran agar kamu tahu ke mana uang pergi.\nSisihkan tabungan di awal, bukan menunggu uang tersisa.\nBandingkan kebutuhan dan keinginan sebelum checkout.\nFollow untuk tips finansial lainnya!'; });
+
+drawScene({ type: 'hook', text: 'VIDEO KAMU DIMULAI DI SINI', callout: 'UPLOAD KARAKTER', icon: '⚡', duration: 3, startTime: 0 }, 0, 1);
+setStatus('Siap membuat video');
+window.addEventListener('beforeunload', () => {
+  stopPreview(); state.imageUrls.forEach(URL.revokeObjectURL);
+  if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+  if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+});
