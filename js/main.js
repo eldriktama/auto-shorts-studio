@@ -246,6 +246,7 @@ async function createFromTopic() {
     const pack = createAutoPackage($('topicInput').value, { duration: $('targetDuration').value });
     stopPreview();
     if (state.audio) { state.audio.pause(); state.audio.removeAttribute('src'); state.audio.load(); }
+    state.mediaSource?.disconnect();
     state.audio = null;
     state.mediaSource = null;
     if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
