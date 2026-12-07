@@ -180,11 +180,28 @@ async function renderVideo() {
     recorder.start(500);
     state.audio?.pause(); if (state.audio) { state.audio.currentTime = 0; await state.audio.play(); }
     const start = performance.now();
+    let previousSceneIndex = -1;
+    const playScenePop = () => {
+      if ($('bgmToggle').value === 'off') return;
+      const pop = audioCtx.createOscillator();
+      const envelope = audioCtx.createGain();
+      pop.type = 'triangle';
+      pop.frequency.setValueAtTime(620, audioCtx.currentTime);
+      pop.frequency.exponentialRampToValueAtTime(170, audioCtx.currentTime + 0.11);
+      envelope.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+      envelope.gain.exponentialRampToValueAtTime(0.055, audioCtx.currentTime + 0.012);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.13);
+      pop.connect(envelope); envelope.connect(destination);
+      pop.start(); pop.stop(audioCtx.currentTime + 0.14);
+    };
     await new Promise((resolve) => {
       const frame = (now) => {
         const t = (now - start) / 1000;
         const scene = board.scenes.find(s => t >= s.startTime && t < s.endTime);
-        if (scene) drawScene(scene, t - scene.startTime, duration);
+        if (scene) {
+          drawScene(scene, t - scene.startTime, duration);
+          if (scene.index !== previousSceneIndex) { previousSceneIndex = scene.index; playScenePop(); }
+        }
         setStatus('Merender ' + Math.min(100, Math.floor(t / duration * 100)) + '%');
         if (t >= duration) resolve(); else requestAnimationFrame(frame);
       };
