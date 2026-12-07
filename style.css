@@ -300,3 +300,15 @@ select:focus {
   color: var(--muted);
   margin-top: 10px;
 }
+
+
+.gemini-setup { margin: 12px 0 16px; padding: 14px; border: 1px solid #3b4965; border-radius: 12px; background: linear-gradient(135deg, rgba(59,130,246,.10), rgba(139,92,246,.08)); }
+.gemini-setup-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+.connection-status { font-size:.76rem; font-weight:800; color:#fbbf24; }
+.connection-status.is-ready { color:#34d399; }
+.connection-status.is-missing { color:#fbbf24; }
+.env-key-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:10px 0; padding:8px 10px; border-radius:8px; background:rgba(0,0,0,.22); }
+.env-key-row code { color:#c4b5fd; font-weight:800; }
+.gemini-links { display:flex; flex-wrap:wrap; gap:14px; margin:10px 0; }
+.gemini-links a { color:#93c5fd; font-size:.84rem; font-weight:700; }
+.gemini-setup .hint { margin:6px 0; }
