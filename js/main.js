@@ -1,11 +1,14 @@
 import { buildStoryboard } from './autoDirector.js';
+import { createAutoPackage } from './autoPackage.js';
+import { generateWithGemini } from './aiProvider.js';
 import { drawCharacter } from './characterAnimator.js';
 import { createOpenBoneCharacter } from './openBoneAdapter.js';
+import { parseWordTimingSrt } from './wordTiming.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('stageCanvas');
-const ctx = canvas.getContext('2d', { alpha: false });
-const state = { images: [], imageUrls: [], audioUrl: null, audio: null, audioContext: null, mediaSource: null, previewing: false, rendering: false, raf: 0, recorder: null, chunks: [], lastSpoken: -1, objectUrl: null, openBone: null, openBoneFile: null, openBoneAssets: [] };
+let ctx = canvas.getContext('2d', { alpha: false });
+const state = { images: [], imageUrls: [], audioUrl: null, audio: null, audioContext: null, mediaSource: null, previewing: false, rendering: false, raf: 0, recorder: null, chunks: [], lastSpoken: -1, objectUrl: null, openBone: null, openBoneFile: null, openBoneAssets: [], wordTimings: [], transitionEngine: null, transitionEngineLoading: null, transitionFromCanvas: null, transitionToCanvas: null, transitionFromCtx: null, transitionToCtx: null, autoPackage: null };
 const W = canvas.width, H = canvas.height;
 const setStatus = (message) => { $('statusBadge').textContent = message; };
 const lines = () => $('scriptInput').value.split('\n').map(s => s.trim()).filter(Boolean);
@@ -85,7 +88,7 @@ function drawScene(scene, elapsed, total) {
     ctx.fillText(row, W / 2, 980 - (rows.length - 1) * lineHeight / 2 + i * lineHeight);
   });
   ctx.shadowBlur = 0;
-  drawKaraoke(scene, elapsed);
+  drawKaraoke(scene, elapsed, scene.startTime + elapsed);
   ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.font = '22px system-ui';
   ctx.fillText('FAKTA • CERITA • PENGETAHUAN', W / 2, 1195);
   ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(55, 1230, W - 110, 8);
@@ -93,7 +96,35 @@ function drawScene(scene, elapsed, total) {
 }
 
 
-function drawKaraoke(scene, elapsed) {
+function drawAlignedKaraoke(globalTime) {
+  const timings = state.wordTimings;
+  if (!timings.length) return;
+  let activeIndex = timings.findIndex(item => globalTime <= item.end);
+  if (activeIndex < 0) activeIndex = timings.length - 1;
+  const first = Math.max(0, activeIndex - 2);
+  const last = Math.min(timings.length, activeIndex + 3);
+  const words = timings.slice(first, last);
+  const font = 'bold 30px system-ui', gap = 12;
+  ctx.font = font;
+  const measured = words.map((item, offset) => ({
+    word: item.word, active: first + offset === activeIndex, width: ctx.measureText(item.word).width
+  }));
+  const totalWidth = measured.reduce((sum, item) => sum + item.width, 0) + gap * (measured.length - 1);
+  const boxH = 70, top = 1085;
+  roundedRect(34, top, W - 68, boxH, 18, 'rgba(3,7,18,.9)');
+  let x = (W - totalWidth) / 2;
+  measured.forEach(item => {
+    ctx.textAlign = 'left'; ctx.font = font;
+    ctx.fillStyle = item.active ? '#ffe45c' : 'rgba(255,255,255,.78)';
+    if (item.active) { ctx.shadowColor = '#ffbd2e'; ctx.shadowBlur = 15; }
+    ctx.fillText(item.word, x, top + 44);
+    ctx.shadowBlur = 0;
+    x += item.width + gap;
+  });
+}
+
+function drawKaraoke(scene, elapsed, globalTime = scene.startTime + elapsed) {
+  if (state.wordTimings.length) return drawAlignedKaraoke(globalTime);
   const words = String(scene.text || '').trim().split(/\\s+/).filter(Boolean);
   if (!words.length) return;
   const totalWeight = words.reduce((sum, word) => sum + Math.max(1, word.length), 0);
@@ -129,6 +160,55 @@ function drawKaraoke(scene, elapsed) {
   });
 }
 
+async function ensureBrainCutTransitions() {
+  if (state.transitionEngine) return true;
+  if (state.transitionEngineLoading) return state.transitionEngineLoading;
+  state.transitionEngineLoading = (async () => {
+    const engine = await createBrainCutTransitionEngine(W, H);
+    const fromCanvas = document.createElement('canvas');
+    const toCanvas = document.createElement('canvas');
+    fromCanvas.width = toCanvas.width = W;
+    fromCanvas.height = toCanvas.height = H;
+    state.transitionFromCanvas = fromCanvas;
+    state.transitionToCanvas = toCanvas;
+    state.transitionFromCtx = fromCanvas.getContext('2d', { alpha: false });
+    state.transitionToCtx = toCanvas.getContext('2d', { alpha: false });
+    state.transitionEngine = engine;
+    $('transitionStatus').textContent = 'Paket transisi GPU siap • ' + engine.catalog.length + ' shader MIT';
+    return true;
+  })().catch(error => {
+    console.warn('brainCUT transition pack unavailable:', error);
+    $('transitionStatus').textContent = 'Transisi GPU tidak tersedia; memakai transisi klasik. ' + (error?.message || '');
+    return false;
+  }).finally(() => { state.transitionEngineLoading = null; });
+  return state.transitionEngineLoading;
+}
+
+function drawBrainCutTransition(previous, scene, elapsed, progress, total) {
+  const stageContext = ctx;
+  try {
+    ctx = state.transitionFromCtx;
+    ctx.clearRect(0, 0, W, H);
+    drawScene(previous, Math.max(0, previous.duration - Math.min(.48, previous.duration * .22) + elapsed), total);
+    ctx = state.transitionToCtx;
+    ctx.clearRect(0, 0, W, H);
+    drawScene(scene, elapsed, total);
+    ctx = stageContext;
+    const selected = $('transitionStyle').value;
+    const transitionName = selected === 'braincut-auto' ? 'auto' : selected;
+    const ok = state.transitionEngine.render(state.transitionFromCanvas, state.transitionToCanvas, progress, transitionName, scene.index);
+    if (ok) {
+      stageContext.drawImage(state.transitionEngine.canvas, 0, 0, W, H);
+      return true;
+    }
+  } catch (error) {
+    console.warn('Could not render GPU transition:', error);
+  } finally {
+    ctx = stageContext;
+  }
+  return false;
+}
+
 function drawStoryboardFrame(board, time) {
   const index = board.scenes.findIndex(s => time >= s.startTime && time < s.endTime);
   if (index < 0) return;
@@ -137,6 +217,7 @@ function drawStoryboardFrame(board, time) {
   if (index > 0 && elapsed < transitionDuration) {
     const progress = Math.max(0, elapsed / transitionDuration);
     const previous = board.scenes[index - 1];
+    if (state.transitionEngine && $('transitionStyle').value !== 'classic' && drawBrainCutTransition(previous, scene, elapsed, progress, board.totalDuration)) return;
     ctx.save();
     ctx.globalAlpha = 1 - progress;
     ctx.filter = 'blur(' + (progress * 5).toFixed(1) + 'px)';
@@ -157,7 +238,52 @@ function drawStoryboardFrame(board, time) {
 }
 
 function makeTimeline(duration = null) {
-  return buildStoryboard($('hookTitle').value, $('scriptInput').value, duration);
+  const targetDuration = duration || Number($('targetDuration')?.value) || 90;
+  return buildStoryboard($('hookTitle').value, $('scriptInput').value, targetDuration);
+}
+
+async function createFromTopic() {
+  try {
+    const topic = $('topicInput').value;
+    const duration = $('targetDuration').value;
+    let pack;
+    let generationMode;
+    try {
+      pack = await generateWithGemini(topic, { duration });
+      generationMode = 'Gemini aktif';
+    } catch (aiError) {
+      pack = createAutoPackage(topic, { duration });
+      generationMode = 'Template lokal aktif — ' + (aiError?.message || 'Gemini belum tersedia');
+    }
+    stopPreview();
+    if (state.audio) { state.audio.pause(); state.audio.removeAttribute('src'); state.audio.load(); }
+    state.mediaSource?.disconnect();
+    state.audio = null;
+    state.mediaSource = null;
+    if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+    state.audioUrl = null;
+    state.wordTimings = [];
+    $('voInput').value = '';
+    $('voLabel').textContent = '🎵 Pilih File Audio Voiceover';
+    $('wordTimingInput').value = '';
+    $('wordTimingLabel').textContent = '⏱️ Import subtitle WordAlign (word-level .srt)';
+    $('wordTimingStatus').textContent = 'Belum ada audio untuk disinkronkan. Upload VO dan import SRT jika ingin subtitle presisi.';
+    $('voiceMode').value = 'auto_tts';
+    $('voUploadBox').classList.add('hidden');
+    $('hookTitle').value = pack.hookTitle;
+    $('scriptInput').value = pack.script;
+    $('targetDuration').value = String(pack.targetDuration);
+    state.autoPackage = pack;
+    $('themeStyle').value = pack.category === 'Teknologi' ? 'emerald' : pack.category === 'Keuangan' ? 'sunset' : 'cyber';
+    $('downloadArea').classList.add('hidden');
+    if (state.objectUrl) { URL.revokeObjectURL(state.objectUrl); state.objectUrl = null; }
+    $('autoPackageStatus').textContent = generationMode + '. ' + pack.notice + ' Kategori: ' + pack.category + '. Preview akan dimulai otomatis.';
+    setStatus('Naskah dan storyboard siap');
+    await startPreview();
+  } catch (error) {
+    $('autoPackageStatus').textContent = error?.message || 'Gagal membuat paket video.';
+    setStatus('Topik belum diproses');
+  }
 }
 
 function speakScene(scene) {
@@ -177,9 +303,14 @@ function stopPreview() {
   state.openBone?.pause();
 }
 
-function startPreview() {
+async function startPreview() {
   if (state.rendering) return;
-  stopPreview(); state.previewing = true; state.lastSpoken = -1;
+  stopPreview();
+  if ($('transitionStyle').value !== 'classic') {
+    setStatus('Memuat paket transisi GPU…');
+    await ensureBrainCutTransitions();
+  }
+  state.previewing = true; state.lastSpoken = -1;
   const duration = state.audio?.duration && Number.isFinite(state.audio.duration) ? state.audio.duration : null;
   const board = makeTimeline(duration);
   const start = performance.now();
@@ -221,6 +352,10 @@ async function renderVideo() {
   $('downloadArea').classList.add('hidden'); setStatus('Menyiapkan render…');
   let audioCtx, destination, bgmGain, oscillator, mediaStream, recorder;
   try {
+    if ($('transitionStyle').value !== 'classic') {
+      setStatus('Menyiapkan transisi GPU…');
+      await ensureBrainCutTransitions();
+    }
     const audioDuration = state.audio ? state.audio.duration : null;
     const board = makeTimeline(audioDuration);
     const duration = board.totalDuration;
@@ -334,6 +469,9 @@ async function loadOpenBone(file) {
 }
 
 function loadVoice(file) {
+  state.wordTimings = [];
+  $('wordTimingLabel').textContent = '⏱️ Import subtitle WordAlign (word-level .srt)';
+  $('wordTimingStatus').textContent = 'Audio voice-over berubah. Import ulang SRT WordAlign yang dibuat dari audio ini.';
   if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
   state.audioUrl = URL.createObjectURL(file);
   if (state.audio) { state.audio.pause(); state.audio.removeAttribute('src'); }
@@ -346,8 +484,25 @@ $('charInput').addEventListener('change', e => loadCharacters(e.target.files));
 $('openBoneInput').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) loadOpenBone(f); });
 $('openBoneAssetsInput').addEventListener('change', e => { state.openBoneAssets = [...(e.target.files || [])]; $('openBoneAssetsLabel').textContent = state.openBoneAssets.length ? state.openBoneAssets.length + ' aset gambar dipilih' : '🖼️ Pilih gambar aset rig (jika diperlukan)'; if (state.openBoneFile) loadOpenBone(state.openBoneFile); });
 $('voInput').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) loadVoice(f); });
+$('wordTimingInput').addEventListener('change', async e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const timings = parseWordTimingSrt(await file.text());
+    if (!timings.length) throw new Error('Tidak menemukan cue bertimestamp. Pilih file WordAlign *_word_level.srt.');
+    state.wordTimings = timings;
+    $('wordTimingLabel').textContent = file.name;
+    $('wordTimingStatus').textContent = timings.length + ' kata bertimestamp berhasil dimuat. Pastikan SRT berasal dari voice-over yang sama dengan audio video.';
+    setStatus('Timing subtitle WordAlign siap');
+  } catch (error) {
+    state.wordTimings = [];
+    $('wordTimingStatus').textContent = error.message || 'File subtitle tidak valid.';
+    alert('Gagal membaca subtitle: ' + (error.message || 'Format tidak valid'));
+  }
+});
 $('voiceMode').addEventListener('change', e => $('voUploadBox').classList.toggle('hidden', e.target.value !== 'upload_vo'));
 $('btnPreview').addEventListener('click', startPreview);
+$('btnAutoCreate').addEventListener('click', createFromTopic);
 $('btnRender').addEventListener('click', renderVideo);
 $('btnSampleTech').addEventListener('click', () => { $('hookTitle').value = 'WOI! TEKNOLOGI MAKIN GILA!'; $('scriptInput').value = 'AI sekarang bisa membantu membuat gambar, suara, bahkan video dari perintah teks.\nInternet menghubungkan miliaran perangkat dalam hitungan detik.\nJangan asal klik tautan, karena penipuan digital makin canggih.\nTeknologi itu alat; cara kita memakainya yang menentukan.\nFollow untuk fakta teknologi lainnya!'; });
 $('btnSamplePsych').addEventListener('click', () => { $('hookTitle').value = 'OTAK KAMU PUNYA RAHASIA!'; $('scriptInput').value = 'Otak bisa tetap aktif memilah dan menyimpan informasi saat kamu tidur.\nStres berkepanjangan dapat mengganggu fokus dan kualitas tidur.\nMenunda tugas kadang muncul karena kita takut hasilnya tidak sempurna.\nMemecah tugas besar menjadi langkah kecil membuatnya terasa lebih mudah.\nFollow untuk bahasan psikologi berikutnya!'; });
@@ -356,7 +511,7 @@ $('btnSampleFinance').addEventListener('click', () => { $('hookTitle').value = '
 drawScene({ type: 'hook', text: 'VIDEO KAMU DIMULAI DI SINI', callout: 'UPLOAD KARAKTER', icon: '⚡', duration: 3, startTime: 0 }, 0, 1);
 setStatus('Siap membuat video');
 window.addEventListener('beforeunload', () => {
-  stopPreview(); state.openBone?.dispose(); state.imageUrls.forEach(URL.revokeObjectURL);
+  stopPreview(); state.openBone?.dispose(); state.transitionEngine?.dispose(); state.imageUrls.forEach(URL.revokeObjectURL);
   if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
   if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
 });
