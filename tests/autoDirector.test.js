@@ -15,7 +15,7 @@ test('assigns contiguous positive scene timings', () => {
   assert.ok(result.totalDuration > 0);
   result.scenes.forEach((scene, index) => {
     assert.ok(scene.duration > 0);
-    assert.equal(scene.endTime - scene.startTime, scene.duration);
+    assert.ok(Math.abs((scene.endTime - scene.startTime) - scene.duration) < 1e-9);
     if (index > 0) assert.equal(scene.startTime, result.scenes[index - 1].endTime);
   });
 });
