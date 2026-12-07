@@ -9,11 +9,29 @@ function send(res, status, payload) {
   return res.json(payload);
 }
 
+const BUILT_IN_ALLOWED_ORIGINS = new Set(['https://eldriktama.github.io']);
+
 function allowedOrigin(req) {
   const origin = req.headers.origin;
   if (!origin) return true;
-  try { return new URL(origin).host === req.headers.host; }
-  catch { return false; }
+  try {
+    if (new URL(origin).host === req.headers.host) return true;
+  } catch { return false; }
+  const configured = String(process.env.APP_ALLOWED_ORIGINS || '')
+    .split(',').map(value => value.trim()).filter(Boolean);
+  return BUILT_IN_ALLOWED_ORIGINS.has(origin) || configured.includes(origin);
+}
+
+function applyCors(req, res) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  if (!allowedOrigin(req)) return false;
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Max-Age', '86400');
+  return true;
 }
 
 function withinRateLimit(req) {
@@ -37,9 +55,10 @@ function extractJson(response) {
 }
 
 export default async function handler(req, res) {
+  if (!applyCors(req, res)) return send(res, 403, { error: 'Origin tidak diizinkan.' });
+  if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method === 'GET') return send(res, 200, { configured: Boolean(process.env.GEMINI_API_KEY), model: process.env.GEMINI_MODEL || 'gemini-3.8-flash' });
   if (req.method !== 'POST') return send(res, 405, { error: 'Gunakan metode POST.' });
-  if (!allowedOrigin(req)) return send(res, 403, { error: 'Origin tidak diizinkan.' });
   if (!withinRateLimit(req)) return send(res, 429, { error: 'Batas permintaan sementara tercapai. Tunggu satu menit lalu coba lagi.' });
 
   const apiKey = process.env.GEMINI_API_KEY;
