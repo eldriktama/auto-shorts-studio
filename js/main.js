@@ -503,6 +503,20 @@ $('wordTimingInput').addEventListener('change', async e => {
 $('voiceMode').addEventListener('change', e => $('voUploadBox').classList.toggle('hidden', e.target.value !== 'upload_vo'));
 $('btnPreview').addEventListener('click', startPreview);
 $('btnAutoCreate').addEventListener('click', createFromTopic);
+$('copyGeminiEnv')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText('GEMINI_API_KEY'); $('copyGeminiEnv').textContent = 'Tersalin ✓'; } catch { $('copyGeminiEnv').textContent = 'Salin manual: GEMINI_API_KEY'; } });
+async function refreshGeminiStatus() {
+  const status = $('geminiConnectionStatus');
+  if (!status) return;
+  try {
+    const response = await fetch('/api/generate', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    if (!response.ok) throw new Error('Backend belum aktif');
+    const data = await response.json();
+    status.textContent = data.configured ? 'Gemini siap • ' + data.model : 'API Key belum dipasang';
+    status.classList.toggle('is-ready', Boolean(data.configured));
+    status.classList.toggle('is-missing', !data.configured);
+  } catch { status.textContent = 'Backend belum terhubung'; status.classList.add('is-missing'); }
+}
+refreshGeminiStatus();
 $('btnRender').addEventListener('click', renderVideo);
 $('btnSampleTech').addEventListener('click', () => { $('hookTitle').value = 'WOI! TEKNOLOGI MAKIN GILA!'; $('scriptInput').value = 'AI sekarang bisa membantu membuat gambar, suara, bahkan video dari perintah teks.\nInternet menghubungkan miliaran perangkat dalam hitungan detik.\nJangan asal klik tautan, karena penipuan digital makin canggih.\nTeknologi itu alat; cara kita memakainya yang menentukan.\nFollow untuk fakta teknologi lainnya!'; });
 $('btnSamplePsych').addEventListener('click', () => { $('hookTitle').value = 'OTAK KAMU PUNYA RAHASIA!'; $('scriptInput').value = 'Otak bisa tetap aktif memilah dan menyimpan informasi saat kamu tidur.\nStres berkepanjangan dapat mengganggu fokus dan kualitas tidur.\nMenunda tugas kadang muncul karena kita takut hasilnya tidak sempurna.\nMemecah tugas besar menjadi langkah kecil membuatnya terasa lebih mudah.\nFollow untuk bahasan psikologi berikutnya!'; });
