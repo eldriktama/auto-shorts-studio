@@ -252,8 +252,11 @@ async function createFromTopic() {
       pack = await generateWithGemini(topic, { duration });
       generationMode = 'Gemini aktif';
     } catch (aiError) {
-      pack = createAutoPackage(topic, { duration });
-      generationMode = 'Template lokal aktif — ' + (aiError?.message || 'Gemini belum tersedia');
+      const reason = aiError?.message || 'Gemini belum dapat memproses permintaan.';
+      console.error('Gemini generation failed:', aiError);
+      $('autoPackageStatus').textContent = 'GEMINI GAGAL — ' + reason + ' Naskah lokal tidak digunakan. Coba lagi beberapa saat.';
+      setStatus('Koneksi/generasi Gemini gagal');
+      return;
     }
     stopPreview();
     if (state.audio) { state.audio.pause(); state.audio.removeAttribute('src'); state.audio.load(); }
