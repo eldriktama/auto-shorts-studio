@@ -60,6 +60,7 @@ export async function generateWithGemini(topic, options = {}) {
   const duration = Number(options.duration);
   if (!cleanTopic) throw new Error('Masukkan topik video terlebih dahulu.');
   if (!VALID_DURATIONS.has(duration)) throw new Error('Pilih durasi 60, 90, atau 120 detik.');
+  requireBackendConfiguration();
 
   let response;
   try {
