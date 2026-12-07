@@ -5,8 +5,8 @@ import { parseWordTimingSrt } from './wordTiming.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('stageCanvas');
-const ctx = canvas.getContext('2d', { alpha: false });
-const state = { images: [], imageUrls: [], audioUrl: null, audio: null, audioContext: null, mediaSource: null, previewing: false, rendering: false, raf: 0, recorder: null, chunks: [], lastSpoken: -1, objectUrl: null, openBone: null, openBoneFile: null, openBoneAssets: [], wordTimings: [] };
+let ctx = canvas.getContext('2d', { alpha: false });
+const state = { images: [], imageUrls: [], audioUrl: null, audio: null, audioContext: null, mediaSource: null, previewing: false, rendering: false, raf: 0, recorder: null, chunks: [], lastSpoken: -1, objectUrl: null, openBone: null, openBoneFile: null, openBoneAssets: [], wordTimings: [], transitionEngine: null, transitionEngineLoading: null, transitionFromCanvas: null, transitionToCanvas: null, transitionFromCtx: null, transitionToCtx: null };
 const W = canvas.width, H = canvas.height;
 const setStatus = (message) => { $('statusBadge').textContent = message; };
 const lines = () => $('scriptInput').value.split('\n').map(s => s.trim()).filter(Boolean);
@@ -158,6 +158,55 @@ function drawKaraoke(scene, elapsed, globalTime = scene.startTime + elapsed) {
   });
 }
 
+async function ensureBrainCutTransitions() {
+  if (state.transitionEngine) return true;
+  if (state.transitionEngineLoading) return state.transitionEngineLoading;
+  state.transitionEngineLoading = (async () => {
+    const engine = await createBrainCutTransitionEngine(W, H);
+    const fromCanvas = document.createElement('canvas');
+    const toCanvas = document.createElement('canvas');
+    fromCanvas.width = toCanvas.width = W;
+    fromCanvas.height = toCanvas.height = H;
+    state.transitionFromCanvas = fromCanvas;
+    state.transitionToCanvas = toCanvas;
+    state.transitionFromCtx = fromCanvas.getContext('2d', { alpha: false });
+    state.transitionToCtx = toCanvas.getContext('2d', { alpha: false });
+    state.transitionEngine = engine;
+    $('transitionStatus').textContent = 'Paket transisi GPU siap • ' + engine.catalog.length + ' shader MIT';
+    return true;
+  })().catch(error => {
+    console.warn('brainCUT transition pack unavailable:', error);
+    $('transitionStatus').textContent = 'Transisi GPU tidak tersedia; memakai transisi klasik. ' + (error?.message || '');
+    return false;
+  }).finally(() => { state.transitionEngineLoading = null; });
+  return state.transitionEngineLoading;
+}
+
+function drawBrainCutTransition(previous, scene, elapsed, progress, total) {
+  const stageContext = ctx;
+  try {
+    ctx = state.transitionFromCtx;
+    ctx.clearRect(0, 0, W, H);
+    drawScene(previous, Math.max(0, previous.duration - Math.min(.48, previous.duration * .22) + elapsed), total);
+    ctx = state.transitionToCtx;
+    ctx.clearRect(0, 0, W, H);
+    drawScene(scene, elapsed, total);
+    ctx = stageContext;
+    const selected = $('transitionStyle').value;
+    const transitionName = selected === 'braincut-auto' ? 'auto' : selected;
+    const ok = state.transitionEngine.render(state.transitionFromCanvas, state.transitionToCanvas, progress, transitionName, scene.index);
+    if (ok) {
+      stageContext.drawImage(state.transitionEngine.canvas, 0, 0, W, H);
+      return true;
+    }
+  } catch (error) {
+    console.warn('Could not render GPU transition:', error);
+  } finally {
+    ctx = stageContext;
+  }
+  return false;
+}
+
 function drawStoryboardFrame(board, time) {
   const index = board.scenes.findIndex(s => time >= s.startTime && time < s.endTime);
   if (index < 0) return;
@@ -166,6 +215,7 @@ function drawStoryboardFrame(board, time) {
   if (index > 0 && elapsed < transitionDuration) {
     const progress = Math.max(0, elapsed / transitionDuration);
     const previous = board.scenes[index - 1];
+    if (state.transitionEngine && $('transitionStyle').value !== 'classic' && drawBrainCutTransition(previous, scene, elapsed, progress, board.totalDuration)) return;
     ctx.save();
     ctx.globalAlpha = 1 - progress;
     ctx.filter = 'blur(' + (progress * 5).toFixed(1) + 'px)';
@@ -206,9 +256,14 @@ function stopPreview() {
   state.openBone?.pause();
 }
 
-function startPreview() {
+async function startPreview() {
   if (state.rendering) return;
-  stopPreview(); state.previewing = true; state.lastSpoken = -1;
+  stopPreview();
+  if ($('transitionStyle').value !== 'classic') {
+    setStatus('Memuat paket transisi GPU…');
+    await ensureBrainCutTransitions();
+  }
+  state.previewing = true; state.lastSpoken = -1;
   const duration = state.audio?.duration && Number.isFinite(state.audio.duration) ? state.audio.duration : null;
   const board = makeTimeline(duration);
   const start = performance.now();
@@ -250,6 +305,10 @@ async function renderVideo() {
   $('downloadArea').classList.add('hidden'); setStatus('Menyiapkan render…');
   let audioCtx, destination, bgmGain, oscillator, mediaStream, recorder;
   try {
+    if ($('transitionStyle').value !== 'classic') {
+      setStatus('Menyiapkan transisi GPU…');
+      await ensureBrainCutTransitions();
+    }
     const audioDuration = state.audio ? state.audio.duration : null;
     const board = makeTimeline(audioDuration);
     const duration = board.totalDuration;
@@ -404,7 +463,7 @@ $('btnSampleFinance').addEventListener('click', () => { $('hookTitle').value = '
 drawScene({ type: 'hook', text: 'VIDEO KAMU DIMULAI DI SINI', callout: 'UPLOAD KARAKTER', icon: '⚡', duration: 3, startTime: 0 }, 0, 1);
 setStatus('Siap membuat video');
 window.addEventListener('beforeunload', () => {
-  stopPreview(); state.openBone?.dispose(); state.imageUrls.forEach(URL.revokeObjectURL);
+  stopPreview(); state.openBone?.dispose(); state.transitionEngine?.dispose(); state.imageUrls.forEach(URL.revokeObjectURL);
   if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
   if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
 });

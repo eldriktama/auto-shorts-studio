@@ -97,6 +97,18 @@ Sudah tahu sekarang? Besok kita bahas apa lagi? Follow aku ya!</textarea>
         <p class="hint" id="wordTimingStatus">Opsional. Gunakan file *_word_level.srt hasil WordAlign agar highlight kata mengikuti waktu audio.</p>
       </div>
 
+      <div class="form-group">
+        <label for="transitionStyle">Transisi Antar Adegan</label>
+        <select id="transitionStyle">
+          <option value="classic">Klasik • Crossfade + zoom + blur</option>
+          <option value="braincut-auto">BrainCUT GPU • Otomatis</option>
+          <option value="fade">GPU • Fade</option>
+          <option value="wipeLeft">GPU • Wipe Left</option>
+          <option value="cube">GPU • Cube</option>
+          <option value="crosswarp">GPU • Cross Warp</option>
+        </select>
+        <p class="hint" id="transitionStatus">Paket GPU opsional memakai shader MIT dari koleksi gl-transitions. Perlu WebGL dan koneksi internet saat pertama dimuat.</p>
+      </div>
       <div class="grid-2">
         <div class="form-group">
           <label for="themeStyle">Tema Latar Neon</label>
