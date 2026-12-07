@@ -109,7 +109,7 @@ function drawKaraoke(scene, elapsed) {
     row.push({ word, index, width: wordWidth }); width += (row.length > 1 ? gap : 0) + wordWidth;
   });
   if (row.length) rows.push(row);
-  const lineH = 43, boxH = rows.length * lineH + 24, top = 1080 - boxH / 2;
+  const lineH = 43, boxH = rows.length * lineH + 24, top = 1120 - boxH / 2;
   roundedRect(34, top, W - 68, boxH, 18, 'rgba(3,7,18,.88)');
   rows.forEach((items, ri) => {
     const rowWidth = items.reduce((sum, item) => sum + item.width, 0) + gap * (items.length - 1);
