@@ -47,12 +47,13 @@ The **BUATKAN!** action first calls the same-origin `/api/generate` serverless e
 1. Import this repository into Vercel and deploy it as a Node.js project. The `api/generate.js` file is detected as a serverless function.
 2. In **Project Settings → Environment Variables**, add `GEMINI_API_KEY` with a key created in Google AI Studio.
 3. Optionally set `GEMINI_MODEL`; the default is `gemini-3.8-flash`.
-4. Open the app's **Koneksi Gemini AI** panel and use **Periksa koneksi**. It reports whether the backend sees the environment variable; it never displays the key.
+4. Open the Vercel deployment URL (the app and API then share one origin) and use **Periksa koneksi**.
+5. If you prefer opening the GitHub Pages copy, paste the Vercel domain into **Alamat domain backend Vercel** in the Gemini panel. The API allows the exact GitHub Pages origin and responds to CORS preflight requests.
 
 **Important:** There is intentionally no API-key textbox in the browser. Entering a secret into client-side HTML/JavaScript would expose it to anyone who opens the app. Add it only in the hosting provider's server-side Environment Variables.
 4. Redeploy after adding or changing environment variables.
 
-Never put the real API key in `index.html`, `js/*.js`, or any client-side setting. The key is read only by the serverless function. The endpoint accepts same-origin POST requests, validates topic/duration, limits requests per server instance, and does not enable Google Search grounding. Hosting providers may need additional persistent rate limiting for a public production deployment.
+Never put the real API key in `index.html`, `js/*.js`, or any client-side setting. The key is read only by the serverless function. The endpoint accepts same-origin requests and the project's exact GitHub Pages origin, handles CORS preflight, validates topic/duration, limits requests per server instance, and does not enable Google Search grounding. Additional frontend origins can be allowlisted with the server-side `APP_ALLOWED_ORIGINS` variable (comma-separated). Hosting providers may need additional persistent rate limiting for a public production deployment.
 
 Google's Gemini API free tier is subject to model availability and rate limits. Free-tier content may be used by Google to improve its products; review Google's current terms before sending sensitive information. If Gemini is unavailable, the local template mode continues to work.
 
