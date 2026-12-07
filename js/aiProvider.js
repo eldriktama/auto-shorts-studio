@@ -1,4 +1,43 @@
 const VALID_DURATIONS = new Set([60, 90, 120]);
+const API_URL_STORAGE_KEY = 'autoShortsGeminiApiBaseUrl';
+
+export function normalizeGeminiApiBaseUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  let parsed;
+  try { parsed = new URL(raw); } catch { throw new Error('Masukkan URL Vercel yang valid, contoh https://nama-proyek.vercel.app'); }
+  if (!['https:', 'http:'].includes(parsed.protocol) || (parsed.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(parsed.hostname))) {
+    throw new Error('URL backend harus menggunakan HTTPS.');
+  }
+  if (parsed.pathname !== '/' || parsed.search || parsed.hash || parsed.username || parsed.password) {
+    throw new Error('Masukkan domain utama Vercel saja, tanpa path atau parameter.');
+  }
+  return parsed.origin;
+}
+
+export function getGeminiApiBaseUrl() {
+  try { return normalizeGeminiApiBaseUrl(localStorage.getItem(API_URL_STORAGE_KEY) || ''); }
+  catch { return ''; }
+}
+
+export function setGeminiApiBaseUrl(value) {
+  const normalized = normalizeGeminiApiBaseUrl(value);
+  try {
+    if (normalized) localStorage.setItem(API_URL_STORAGE_KEY, normalized);
+    else localStorage.removeItem(API_URL_STORAGE_KEY);
+  } catch { throw new Error('Browser tidak mengizinkan penyimpanan pengaturan.'); }
+  return normalized;
+}
+
+export function getGeminiApiEndpoint() {
+  return (getGeminiApiBaseUrl() || '') + '/api/generate';
+}
+
+function requireBackendConfiguration() {
+  if (location.hostname.endsWith('.github.io') && !getGeminiApiBaseUrl()) {
+    throw new Error('Aplikasi sedang dibuka dari GitHub Pages. Isi alamat domain deployment Vercel pada panel Koneksi Gemini terlebih dahulu.');
+  }
+}
 
 export function normalizeAiPackage(data, topic, duration = 90) {
   if (!data || typeof data !== 'object') throw new Error('Respons AI tidak valid.');
@@ -24,7 +63,7 @@ export async function generateWithGemini(topic, options = {}) {
 
   let response;
   try {
-    response = await fetch('/api/generate', {
+    response = await fetch(getGeminiApiEndpoint(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ topic: cleanTopic, duration })
