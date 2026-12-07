@@ -1,4 +1,5 @@
 import { buildStoryboard } from './autoDirector.js';
+import { drawCharacter } from './characterAnimator.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('stageCanvas');
@@ -61,7 +62,7 @@ function drawScene(scene, elapsed, total) {
     const zoom = 1 + (isHook ? .08 : .035) * Math.sin(motion * Math.PI);
     drawImage(img, 55, 155, W - 110, 760, zoom);
   } else {
-    ctx.textAlign = 'center'; ctx.font = '180px system-ui'; ctx.fillText(scene.icon || '✨', W / 2, 630);
+    drawCharacter(ctx, 170, 300, 380, 570, scene.startTime + elapsed, isHook ? 'surprised' : 'happy');
   }
   ctx.textAlign = 'center';
   roundedRect(70, 78, W - 140, 70, 24, 'rgba(0,0,0,.48)');
@@ -80,10 +81,75 @@ function drawScene(scene, elapsed, total) {
     ctx.fillText(row, W / 2, 980 - (rows.length - 1) * lineHeight / 2 + i * lineHeight);
   });
   ctx.shadowBlur = 0;
+  drawKaraoke(scene, elapsed);
   ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.font = '22px system-ui';
   ctx.fillText('FAKTA • CERITA • PENGETAHUAN', W / 2, 1195);
   ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(55, 1230, W - 110, 8);
   ctx.fillStyle = accent; ctx.fillRect(55, 1230, (W - 110) * Math.max(0, Math.min(1, total ? (scene.startTime + elapsed) / total : 0)), 8);
+}
+
+
+function drawKaraoke(scene, elapsed) {
+  const words = String(scene.text || '').trim().split(/\\s+/).filter(Boolean);
+  if (!words.length) return;
+  const totalWeight = words.reduce((sum, word) => sum + Math.max(1, word.length), 0);
+  let elapsedWeight = Math.max(0, Math.min(1, elapsed / Math.max(.05, scene.duration))) * totalWeight;
+  let active = 0;
+  for (let i = 0; i < words.length; i++) {
+    const weight = Math.max(1, words[i].length);
+    if (elapsedWeight >= weight) { elapsedWeight -= weight; active = i + 1; }
+    else break;
+  }
+  const maxWidth = W - 92, font = 'bold 30px system-ui', gap = 12;
+  ctx.font = font;
+  const rows = []; let row = [], width = 0;
+  words.forEach((word, index) => {
+    const wordWidth = ctx.measureText(word).width;
+    if (row.length && width + gap + wordWidth > maxWidth) { rows.push(row); row = []; width = 0; }
+    row.push({ word, index, width: wordWidth }); width += (row.length > 1 ? gap : 0) + wordWidth;
+  });
+  if (row.length) rows.push(row);
+  const lineH = 43, boxH = rows.length * lineH + 24, top = 1080 - boxH / 2;
+  roundedRect(34, top, W - 68, boxH, 18, 'rgba(3,7,18,.88)');
+  rows.forEach((items, ri) => {
+    const rowWidth = items.reduce((sum, item) => sum + item.width, 0) + gap * (items.length - 1);
+    let x = (W - rowWidth) / 2;
+    items.forEach(item => {
+      const isActive = item.index === Math.min(active, words.length - 1);
+      ctx.textAlign = 'left'; ctx.font = font;
+      ctx.fillStyle = isActive ? '#ffe45c' : 'rgba(255,255,255,.68)';
+      if (isActive) { ctx.shadowColor = '#ffbd2e'; ctx.shadowBlur = 15; }
+      ctx.fillText(item.word, x, top + 37 + ri * lineH);
+      ctx.shadowBlur = 0; x += item.width + gap;
+    });
+  });
+}
+
+function drawStoryboardFrame(board, time) {
+  const index = board.scenes.findIndex(s => time >= s.startTime && time < s.endTime);
+  if (index < 0) return;
+  const scene = board.scenes[index], elapsed = time - scene.startTime;
+  const transitionDuration = Math.min(.48, scene.duration * .22);
+  if (index > 0 && elapsed < transitionDuration) {
+    const progress = Math.max(0, elapsed / transitionDuration);
+    const previous = board.scenes[index - 1];
+    ctx.save();
+    ctx.globalAlpha = 1 - progress;
+    ctx.filter = 'blur(' + (progress * 5).toFixed(1) + 'px)';
+    drawScene(previous, Math.max(0, previous.duration - transitionDuration + elapsed), board.totalDuration);
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = progress;
+    ctx.translate(W / 2, H / 2);
+    const scale = 1.045 - progress * .045;
+    ctx.scale(scale, scale); ctx.translate(-W / 2, -H / 2);
+    ctx.filter = 'blur(' + ((1 - progress) * 5).toFixed(1) + 'px)';
+    drawScene(scene, elapsed, board.totalDuration);
+    ctx.restore();
+  } else {
+    ctx.filter = 'none';
+    drawScene(scene, elapsed, board.totalDuration);
+  }
 }
 
 function makeTimeline(duration = null) {
@@ -120,7 +186,7 @@ function startPreview() {
     const scene = board.scenes.find(s => t >= s.startTime && t < s.endTime);
     if (!scene) { if (t >= board.totalDuration) { stopPreview(); setStatus('Preview selesai'); return; } }
     else {
-      drawScene(scene, t - scene.startTime, board.totalDuration);
+      drawStoryboardFrame(board, t);
       if (scene.index !== state.lastSpoken) { state.lastSpoken = scene.index; if (!state.audio) speakScene(scene); }
     }
     state.raf = requestAnimationFrame(tick);
@@ -199,7 +265,7 @@ async function renderVideo() {
         const t = (now - start) / 1000;
         const scene = board.scenes.find(s => t >= s.startTime && t < s.endTime);
         if (scene) {
-          drawScene(scene, t - scene.startTime, duration);
+          drawStoryboardFrame(board, t);
           if (scene.index !== previousSceneIndex) { previousSceneIndex = scene.index; playScenePop(); }
         }
         setStatus('Merender ' + Math.min(100, Math.floor(t / duration * 100)) + '%');
