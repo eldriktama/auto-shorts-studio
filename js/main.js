@@ -1,6 +1,6 @@
 import { buildStoryboard } from './autoDirector.js';
 import { createAutoPackage } from './autoPackage.js';
-import { generateWithGemini } from './aiProvider.js';
+import { generateWithGemini, getGeminiApiBaseUrl, getGeminiApiEndpoint, setGeminiApiBaseUrl } from './aiProvider.js';
 import { drawCharacter } from './characterAnimator.js';
 import { createOpenBoneCharacter } from './openBoneAdapter.js';
 import { parseWordTimingSrt } from './wordTiming.js';
@@ -504,18 +504,46 @@ $('voiceMode').addEventListener('change', e => $('voUploadBox').classList.toggle
 $('btnPreview').addEventListener('click', startPreview);
 $('btnAutoCreate').addEventListener('click', createFromTopic);
 $('btnRefreshGeminiStatus')?.addEventListener('click', refreshGeminiStatus);
-$('copyGeminiEnv')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText('GEMINI_API_KEY'); $('copyGeminiEnv').textContent = 'Tersalin ✓'; } catch { $('copyGeminiEnv').textContent = 'Salin manual: GEMINI_API_KEY'; } });
+$('copyGeminiEnv')?.addEventListener('click', async () => {
+  const button = $('copyGeminiEnv');
+  try { await navigator.clipboard.writeText('GEMINI_API_KEY'); button.textContent = 'Tersalin ✓'; }
+  catch { button.textContent = 'Salin manual: GEMINI_API_KEY'; }
+});
+const geminiApiUrlInput = $('geminiApiBaseUrl');
+if (geminiApiUrlInput) geminiApiUrlInput.value = getGeminiApiBaseUrl();
+$('btnSaveGeminiApiUrl')?.addEventListener('click', () => {
+  try {
+    setGeminiApiBaseUrl(geminiApiUrlInput?.value || '');
+    if (geminiApiUrlInput) geminiApiUrlInput.value = getGeminiApiBaseUrl();
+    refreshGeminiStatus();
+  } catch (error) {
+    const status = $('geminiConnectionStatus');
+    if (status) { status.textContent = error.message; status.classList.add('is-missing'); }
+  }
+});
 async function refreshGeminiStatus() {
   const status = $('geminiConnectionStatus');
   if (!status) return;
+  status.textContent = 'Memeriksa backend…';
+  status.classList.remove('is-ready', 'is-missing');
   try {
-    const response = await fetch('/api/generate', { headers: { Accept: 'application/json' }, cache: 'no-store' });
-    if (!response.ok) throw new Error('Backend belum aktif');
-    const data = await response.json();
-    status.textContent = data.configured ? 'Gemini siap • ' + data.model : 'API Key belum dipasang';
+    if (location.hostname.endsWith('.github.io') && !getGeminiApiBaseUrl()) {
+      throw new Error('Isi domain backend Vercel di atas agar GitHub Pages dapat terhubung.');
+    }
+    const response = await fetch(getGeminiApiEndpoint(), {
+      headers: { Accept: 'application/json' }, cache: 'no-store', mode: 'cors'
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Backend merespons HTTP ' + response.status);
+    status.textContent = data.configured
+      ? 'Backend terhubung • API Key terdeteksi • ' + data.model
+      : 'Backend aktif, tetapi GEMINI_API_KEY belum terdeteksi';
     status.classList.toggle('is-ready', Boolean(data.configured));
     status.classList.toggle('is-missing', !data.configured);
-  } catch { status.textContent = 'Backend belum terhubung'; status.classList.add('is-missing'); }
+  } catch (error) {
+    status.textContent = error?.message || 'Backend belum terhubung';
+    status.classList.add('is-missing');
+  }
 }
 refreshGeminiStatus();
 $('btnRender').addEventListener('click', renderVideo);
