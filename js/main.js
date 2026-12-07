@@ -1,4 +1,5 @@
 import { buildStoryboard } from './autoDirector.js';
+import { createAutoPackage } from './autoPackage.js';
 import { drawCharacter } from './characterAnimator.js';
 import { createOpenBoneCharacter } from './openBoneAdapter.js';
 import { parseWordTimingSrt } from './wordTiming.js';
@@ -6,7 +7,7 @@ import { parseWordTimingSrt } from './wordTiming.js';
 const $ = (id) => document.getElementById(id);
 const canvas = $('stageCanvas');
 let ctx = canvas.getContext('2d', { alpha: false });
-const state = { images: [], imageUrls: [], audioUrl: null, audio: null, audioContext: null, mediaSource: null, previewing: false, rendering: false, raf: 0, recorder: null, chunks: [], lastSpoken: -1, objectUrl: null, openBone: null, openBoneFile: null, openBoneAssets: [], wordTimings: [], transitionEngine: null, transitionEngineLoading: null, transitionFromCanvas: null, transitionToCanvas: null, transitionFromCtx: null, transitionToCtx: null };
+const state = { images: [], imageUrls: [], audioUrl: null, audio: null, audioContext: null, mediaSource: null, previewing: false, rendering: false, raf: 0, recorder: null, chunks: [], lastSpoken: -1, objectUrl: null, openBone: null, openBoneFile: null, openBoneAssets: [], wordTimings: [], transitionEngine: null, transitionEngineLoading: null, transitionFromCanvas: null, transitionToCanvas: null, transitionFromCtx: null, transitionToCtx: null, autoPackage: null };
 const W = canvas.width, H = canvas.height;
 const setStatus = (message) => { $('statusBadge').textContent = message; };
 const lines = () => $('scriptInput').value.split('\n').map(s => s.trim()).filter(Boolean);
@@ -236,7 +237,42 @@ function drawStoryboardFrame(board, time) {
 }
 
 function makeTimeline(duration = null) {
-  return buildStoryboard($('hookTitle').value, $('scriptInput').value, duration);
+  const targetDuration = duration || Number($('targetDuration')?.value) || 90;
+  return buildStoryboard($('hookTitle').value, $('scriptInput').value, targetDuration);
+}
+
+async function createFromTopic() {
+  try {
+    const pack = createAutoPackage($('topicInput').value, { duration: $('targetDuration').value });
+    stopPreview();
+    if (state.audio) { state.audio.pause(); state.audio.removeAttribute('src'); state.audio.load(); }
+    state.mediaSource?.disconnect();
+    state.audio = null;
+    state.mediaSource = null;
+    if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+    state.audioUrl = null;
+    state.wordTimings = [];
+    $('voInput').value = '';
+    $('voLabel').textContent = '🎵 Pilih File Audio Voiceover';
+    $('wordTimingInput').value = '';
+    $('wordTimingLabel').textContent = '⏱️ Import subtitle WordAlign (word-level .srt)';
+    $('wordTimingStatus').textContent = 'Belum ada audio untuk disinkronkan. Upload VO dan import SRT jika ingin subtitle presisi.';
+    $('voiceMode').value = 'auto_tts';
+    $('voUploadBox').classList.add('hidden');
+    $('hookTitle').value = pack.hookTitle;
+    $('scriptInput').value = pack.script;
+    $('targetDuration').value = String(pack.targetDuration);
+    state.autoPackage = pack;
+    $('themeStyle').value = pack.category === 'Teknologi' ? 'emerald' : pack.category === 'Keuangan' ? 'sunset' : 'cyber';
+    $('downloadArea').classList.add('hidden');
+    if (state.objectUrl) { URL.revokeObjectURL(state.objectUrl); state.objectUrl = null; }
+    $('autoPackageStatus').textContent = pack.notice + ' Kategori: ' + pack.category + '. Preview akan dimulai otomatis.';
+    setStatus('Naskah dan storyboard siap');
+    await startPreview();
+  } catch (error) {
+    $('autoPackageStatus').textContent = error?.message || 'Gagal membuat paket video.';
+    setStatus('Topik belum diproses');
+  }
 }
 
 function speakScene(scene) {
@@ -455,6 +491,7 @@ $('wordTimingInput').addEventListener('change', async e => {
 });
 $('voiceMode').addEventListener('change', e => $('voUploadBox').classList.toggle('hidden', e.target.value !== 'upload_vo'));
 $('btnPreview').addEventListener('click', startPreview);
+$('btnAutoCreate').addEventListener('click', createFromTopic);
 $('btnRender').addEventListener('click', renderVideo);
 $('btnSampleTech').addEventListener('click', () => { $('hookTitle').value = 'WOI! TEKNOLOGI MAKIN GILA!'; $('scriptInput').value = 'AI sekarang bisa membantu membuat gambar, suara, bahkan video dari perintah teks.\nInternet menghubungkan miliaran perangkat dalam hitungan detik.\nJangan asal klik tautan, karena penipuan digital makin canggih.\nTeknologi itu alat; cara kita memakainya yang menentukan.\nFollow untuk fakta teknologi lainnya!'; });
 $('btnSamplePsych').addEventListener('click', () => { $('hookTitle').value = 'OTAK KAMU PUNYA RAHASIA!'; $('scriptInput').value = 'Otak bisa tetap aktif memilah dan menyimpan informasi saat kamu tidur.\nStres berkepanjangan dapat mengganggu fokus dan kualitas tidur.\nMenunda tugas kadang muncul karena kita takut hasilnya tidak sempurna.\nMemecah tugas besar menjadi langkah kecil membuatnya terasa lebih mudah.\nFollow untuk bahasan psikologi berikutnya!'; });

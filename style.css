@@ -165,6 +165,23 @@ select:focus {
   border-color: var(--primary);
 }
 
+.auto-create-panel {
+  border: 1px solid #5547a8;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 14px;
+  background: linear-gradient(145deg, rgba(108, 92, 231, 0.14), rgba(16, 20, 31, 0.7));
+}
+
+.auto-create-panel .btn {
+  min-height: 48px;
+  margin: 2px 0 10px;
+}
+
+.auto-create-panel .hint {
+  margin-bottom: 0;
+}
+
 .preset-row {
   display: flex;
   gap: 6px;

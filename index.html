@@ -46,6 +46,23 @@
         <span class="badge">2</span>
         <h2>Topik & Naskah Video</h2>
       </div>
+      <div class="auto-create-panel">
+        <div class="form-group">
+          <label for="topicInput">Topik video — cukup tulis satu topik</label>
+          <input type="text" id="topicInput" value="overthinking sebelum tidur" placeholder="Contoh: kenapa kita suka menunda pekerjaan?" />
+        </div>
+        <div class="form-group">
+          <label for="targetDuration">Durasi target</label>
+          <select id="targetDuration">
+            <option value="60">60 detik</option>
+            <option value="90" selected>90 detik</option>
+            <option value="120">120 detik</option>
+          </select>
+        </div>
+        <button type="button" id="btnAutoCreate" class="btn btn-primary">⚡ BUATKAN! Susun video otomatis</button>
+        <p class="hint" id="autoPackageStatus" role="status">Mode otomatis membuat hook, naskah, adegan, dan timing dari topik. Kamu masih bisa mengedit naskah sebelum render.</p>
+      </div>
+
       <div class="form-group">
         <label for="hookTitle">Judul Hook Awal (Muncul 0–3 Detik Pertama)</label>
         <input type="text" id="hookTitle" value="WOI! 5 FAKTA UNIK!" placeholder="Contoh: WOI! 5 FAKTA PSIKOLOGI!" />
