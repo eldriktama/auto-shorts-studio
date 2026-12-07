@@ -46,7 +46,7 @@ The **BUATKAN!** action first calls the same-origin `/api/generate` serverless e
 
 1. Import this repository into Vercel and deploy it as a Node.js project. The `api/generate.js` file is detected as a serverless function.
 2. In **Project Settings → Environment Variables**, add `GEMINI_API_KEY` with a key created in Google AI Studio.
-3. Optionally set `GEMINI_MODEL`; the default is `gemini-2.5-flash`.
+3. Optionally set `GEMINI_MODEL`; the default is `gemini-3.8-flash`.
 4. Redeploy after adding or changing environment variables.
 
 Never put the real API key in `index.html`, `js/*.js`, or any client-side setting. The key is read only by the serverless function. The endpoint accepts same-origin POST requests, validates topic/duration, limits requests per server instance, and does not enable Google Search grounding. Hosting providers may need additional persistent rate limiting for a public production deployment.
