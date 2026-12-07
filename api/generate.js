@@ -37,6 +37,7 @@ function extractJson(response) {
 }
 
 export default async function handler(req, res) {
+  if (req.method === 'GET') return send(res, 200, { configured: Boolean(process.env.GEMINI_API_KEY), model: process.env.GEMINI_MODEL || 'gemini-3.8-flash' });
   if (req.method !== 'POST') return send(res, 405, { error: 'Gunakan metode POST.' });
   if (!allowedOrigin(req)) return send(res, 403, { error: 'Origin tidak diizinkan.' });
   if (!withinRateLimit(req)) return send(res, 429, { error: 'Batas permintaan sementara tercapai. Tunggu satu menit lalu coba lagi.' });
