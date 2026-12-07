@@ -1,10 +1,11 @@
 import { buildStoryboard } from './autoDirector.js';
 import { drawCharacter } from './characterAnimator.js';
+import { createOpenBoneCharacter } from './openBoneAdapter.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('stageCanvas');
 const ctx = canvas.getContext('2d', { alpha: false });
-const state = { images: [], imageUrls: [], audioUrl: null, audio: null, audioContext: null, mediaSource: null, previewing: false, rendering: false, raf: 0, recorder: null, chunks: [], lastSpoken: -1, objectUrl: null };
+const state = { images: [], imageUrls: [], audioUrl: null, audio: null, audioContext: null, mediaSource: null, previewing: false, rendering: false, raf: 0, recorder: null, chunks: [], lastSpoken: -1, objectUrl: null, openBone: null, openBoneFile: null, openBoneAssets: [] };
 const W = canvas.width, H = canvas.height;
 const setStatus = (message) => { $('statusBadge').textContent = message; };
 const lines = () => $('scriptInput').value.split('\n').map(s => s.trim()).filter(Boolean);
@@ -59,7 +60,9 @@ function drawScene(scene, elapsed, total) {
   const isHook = scene.type === 'hook';
   const accent = $('themeStyle').value === 'crimson' ? '#ff526f' : $('themeStyle').value === 'emerald' ? '#2fffc0' : $('themeStyle').value === 'sunset' ? '#ffb16b' : '#56d9ff';
   const img = state.images.length ? state.images[(scene.charIndex || 0) % state.images.length] : null;
-  if (img) {
+  if (state.openBone) {
+    drawImage(state.openBone.canvas, 95, 145, W - 190, 790, 1);
+  } else if (img) {
     const zoom = 1 + (isHook ? .08 : .035) * Math.sin(motion * Math.PI);
     drawImage(img, 55, 155, W - 110, 760, zoom);
   } else {
@@ -171,6 +174,7 @@ function stopPreview() {
   state.previewing = false; cancelAnimationFrame(state.raf);
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   if (state.audio) { state.audio.pause(); state.audio.currentTime = 0; }
+  state.openBone?.pause();
 }
 
 function startPreview() {
@@ -180,6 +184,7 @@ function startPreview() {
   const board = makeTimeline(duration);
   const start = performance.now();
   if (state.audio) { state.audio.currentTime = 0; state.audio.play().catch(() => setStatus('Ketuk layar untuk audio')); }
+  state.openBone?.play();
   setStatus('Preview berjalan');
   const tick = (now) => {
     if (!state.previewing) return;
@@ -245,6 +250,7 @@ async function renderVideo() {
     recorder.ondataavailable = e => { if (e.data?.size) state.chunks.push(e.data); };
     const finished = new Promise((resolve, reject) => { recorder.onstop = resolve; recorder.onerror = e => reject(e.error || new Error('Gagal merekam')); });
     recorder.start(500);
+    state.openBone?.play();
     state.audio?.pause(); if (state.audio) { state.audio.currentTime = 0; await state.audio.play(); }
     const start = performance.now();
     let previousSceneIndex = -1;
@@ -289,6 +295,7 @@ async function renderVideo() {
     try { if (recorder?.state === 'recording') recorder.stop(); } catch {}
   } finally {
     state.audio?.pause();
+    state.openBone?.pause();
     mediaStream?.getTracks().forEach(t => t.stop());
     destination?.stream.getTracks().forEach(t => t.stop());
     try { oscillator?.stop(); } catch {}
@@ -309,6 +316,23 @@ function loadCharacters(files) {
   if (files.length > 5) alert('Maksimal 5 gambar. Lima gambar pertama digunakan.');
 }
 
+async function loadOpenBone(file) {
+  state.openBoneFile = file;
+  if (state.openBone) { state.openBone.dispose(); state.openBone = null; }
+  $('openBoneStatus').textContent = 'Memuat runtime dan rig OpenBone…';
+  $('openBoneLabel').textContent = file.name;
+  try {
+    state.openBone = await createOpenBoneCharacter(file, state.openBoneAssets);
+    $('openBoneStatus').textContent = 'Rig OpenBone aktif • ' + state.openBone.animationName;
+    setStatus('Karakter OpenBone siap');
+    drawScene({ type: 'hook', text: 'RIG OPENBONE AKTIF', callout: 'KARAKTER SIAP', duration: 3, startTime: 0 }, 0, 1);
+  } catch (error) {
+    console.error(error);
+    $('openBoneStatus').textContent = 'Gagal memuat rig: ' + (error?.message || 'kesalahan tidak diketahui');
+    alert('OpenBone gagal dimuat: ' + (error?.message || 'Kesalahan tidak diketahui'));
+  }
+}
+
 function loadVoice(file) {
   if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
   state.audioUrl = URL.createObjectURL(file);
@@ -319,6 +343,8 @@ function loadVoice(file) {
 }
 
 $('charInput').addEventListener('change', e => loadCharacters(e.target.files));
+$('openBoneInput').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) loadOpenBone(f); });
+$('openBoneAssetsInput').addEventListener('change', e => { state.openBoneAssets = [...(e.target.files || [])]; $('openBoneAssetsLabel').textContent = state.openBoneAssets.length ? state.openBoneAssets.length + ' aset gambar dipilih' : '🖼️ Pilih gambar aset rig (jika diperlukan)'; if (state.openBoneFile) loadOpenBone(state.openBoneFile); });
 $('voInput').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) loadVoice(f); });
 $('voiceMode').addEventListener('change', e => $('voUploadBox').classList.toggle('hidden', e.target.value !== 'upload_vo'));
 $('btnPreview').addEventListener('click', startPreview);
@@ -330,7 +356,7 @@ $('btnSampleFinance').addEventListener('click', () => { $('hookTitle').value = '
 drawScene({ type: 'hook', text: 'VIDEO KAMU DIMULAI DI SINI', callout: 'UPLOAD KARAKTER', icon: '⚡', duration: 3, startTime: 0 }, 0, 1);
 setStatus('Siap membuat video');
 window.addEventListener('beforeunload', () => {
-  stopPreview(); state.imageUrls.forEach(URL.revokeObjectURL);
+  stopPreview(); state.openBone?.dispose(); state.imageUrls.forEach(URL.revokeObjectURL);
   if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
   if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
 });
