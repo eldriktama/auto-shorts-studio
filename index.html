@@ -46,6 +46,22 @@
         <span class="badge">2</span>
         <h2>Topik & Naskah Video</h2>
       </div>
+      <div class="gemini-setup" aria-label="Pengaturan Gemini">
+        <div class="gemini-setup-head">
+          <strong>✨ Koneksi Gemini AI</strong>
+          <span id="geminiConnectionStatus" class="connection-status">Memeriksa koneksi…</span>
+        </div>
+        <p class="hint">API Key tidak dimasukkan ke halaman publik agar tidak dicuri orang. Simpan kunci di Vercel → Project Settings → Environment Variables.</p>
+        <div class="env-key-row">
+          <code>GEMINI_API_KEY</code>
+          <button type="button" id="copyGeminiEnv" class="btn-chip">Salin nama variabel</button>
+        </div>
+        <div class="gemini-links">
+          <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Ambil API Key Gemini ↗</a>
+          <a href="https://vercel.com/dashboard" target="_blank" rel="noopener noreferrer">Buka Vercel ↗</a>
+        </div>
+        <p class="hint">Setelah menyimpan API Key di Vercel, lakukan Redeploy. Jika belum dikonfigurasi, tombol BUATKAN tetap bisa memakai template lokal.</p>
+      </div>
       <div class="auto-create-panel">
         <div class="form-group">
           <label for="topicInput">Topik video — cukup tulis satu topik</label>
