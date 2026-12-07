@@ -1,11 +1,12 @@
 import { buildStoryboard } from './autoDirector.js';
 import { drawCharacter } from './characterAnimator.js';
 import { createOpenBoneCharacter } from './openBoneAdapter.js';
+import { parseWordTimingSrt } from './wordTiming.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('stageCanvas');
 const ctx = canvas.getContext('2d', { alpha: false });
-const state = { images: [], imageUrls: [], audioUrl: null, audio: null, audioContext: null, mediaSource: null, previewing: false, rendering: false, raf: 0, recorder: null, chunks: [], lastSpoken: -1, objectUrl: null, openBone: null, openBoneFile: null, openBoneAssets: [] };
+const state = { images: [], imageUrls: [], audioUrl: null, audio: null, audioContext: null, mediaSource: null, previewing: false, rendering: false, raf: 0, recorder: null, chunks: [], lastSpoken: -1, objectUrl: null, openBone: null, openBoneFile: null, openBoneAssets: [], wordTimings: [] };
 const W = canvas.width, H = canvas.height;
 const setStatus = (message) => { $('statusBadge').textContent = message; };
 const lines = () => $('scriptInput').value.split('\n').map(s => s.trim()).filter(Boolean);
@@ -85,7 +86,7 @@ function drawScene(scene, elapsed, total) {
     ctx.fillText(row, W / 2, 980 - (rows.length - 1) * lineHeight / 2 + i * lineHeight);
   });
   ctx.shadowBlur = 0;
-  drawKaraoke(scene, elapsed);
+  drawKaraoke(scene, elapsed, scene.startTime + elapsed);
   ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.font = '22px system-ui';
   ctx.fillText('FAKTA • CERITA • PENGETAHUAN', W / 2, 1195);
   ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(55, 1230, W - 110, 8);
@@ -93,7 +94,35 @@ function drawScene(scene, elapsed, total) {
 }
 
 
-function drawKaraoke(scene, elapsed) {
+function drawAlignedKaraoke(globalTime) {
+  const timings = state.wordTimings;
+  if (!timings.length) return;
+  let activeIndex = timings.findIndex(item => globalTime <= item.end);
+  if (activeIndex < 0) activeIndex = timings.length - 1;
+  const first = Math.max(0, activeIndex - 2);
+  const last = Math.min(timings.length, activeIndex + 3);
+  const words = timings.slice(first, last);
+  const font = 'bold 30px system-ui', gap = 12;
+  ctx.font = font;
+  const measured = words.map((item, offset) => ({
+    word: item.word, active: first + offset === activeIndex, width: ctx.measureText(item.word).width
+  }));
+  const totalWidth = measured.reduce((sum, item) => sum + item.width, 0) + gap * (measured.length - 1);
+  const boxH = 70, top = 1085;
+  roundedRect(34, top, W - 68, boxH, 18, 'rgba(3,7,18,.9)');
+  let x = (W - totalWidth) / 2;
+  measured.forEach(item => {
+    ctx.textAlign = 'left'; ctx.font = font;
+    ctx.fillStyle = item.active ? '#ffe45c' : 'rgba(255,255,255,.78)';
+    if (item.active) { ctx.shadowColor = '#ffbd2e'; ctx.shadowBlur = 15; }
+    ctx.fillText(item.word, x, top + 44);
+    ctx.shadowBlur = 0;
+    x += item.width + gap;
+  });
+}
+
+function drawKaraoke(scene, elapsed, globalTime = scene.startTime + elapsed) {
+  if (state.wordTimings.length) return drawAlignedKaraoke(globalTime);
   const words = String(scene.text || '').trim().split(/\\s+/).filter(Boolean);
   if (!words.length) return;
   const totalWeight = words.reduce((sum, word) => sum + Math.max(1, word.length), 0);
@@ -334,6 +363,9 @@ async function loadOpenBone(file) {
 }
 
 function loadVoice(file) {
+  state.wordTimings = [];
+  $('wordTimingLabel').textContent = '⏱️ Import subtitle WordAlign (word-level .srt)';
+  $('wordTimingStatus').textContent = 'Audio voice-over berubah. Import ulang SRT WordAlign yang dibuat dari audio ini.';
   if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
   state.audioUrl = URL.createObjectURL(file);
   if (state.audio) { state.audio.pause(); state.audio.removeAttribute('src'); }
@@ -346,6 +378,22 @@ $('charInput').addEventListener('change', e => loadCharacters(e.target.files));
 $('openBoneInput').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) loadOpenBone(f); });
 $('openBoneAssetsInput').addEventListener('change', e => { state.openBoneAssets = [...(e.target.files || [])]; $('openBoneAssetsLabel').textContent = state.openBoneAssets.length ? state.openBoneAssets.length + ' aset gambar dipilih' : '🖼️ Pilih gambar aset rig (jika diperlukan)'; if (state.openBoneFile) loadOpenBone(state.openBoneFile); });
 $('voInput').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) loadVoice(f); });
+$('wordTimingInput').addEventListener('change', async e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const timings = parseWordTimingSrt(await file.text());
+    if (!timings.length) throw new Error('Tidak menemukan cue bertimestamp. Pilih file WordAlign *_word_level.srt.');
+    state.wordTimings = timings;
+    $('wordTimingLabel').textContent = file.name;
+    $('wordTimingStatus').textContent = timings.length + ' kata bertimestamp berhasil dimuat. Pastikan SRT berasal dari voice-over yang sama dengan audio video.';
+    setStatus('Timing subtitle WordAlign siap');
+  } catch (error) {
+    state.wordTimings = [];
+    $('wordTimingStatus').textContent = error.message || 'File subtitle tidak valid.';
+    alert('Gagal membaca subtitle: ' + (error.message || 'Format tidak valid'));
+  }
+});
 $('voiceMode').addEventListener('change', e => $('voUploadBox').classList.toggle('hidden', e.target.value !== 'upload_vo'));
 $('btnPreview').addEventListener('click', startPreview);
 $('btnRender').addEventListener('click', renderVideo);

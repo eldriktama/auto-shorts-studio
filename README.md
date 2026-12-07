@@ -9,7 +9,7 @@ Browser-based vertical video maker for short-form storytelling. Runs as a static
 - Optional OpenBone skeletal character playback using the MIT-licensed `@openbone/player` and `@openbone/core` browser packages (loaded lazily from esm.sh).
 - OpenBone support for `.obone` and `.obonb` rigs, including separately uploaded image assets when the rig references external files.
 - Automatic scene timing, topic callouts and camera-style visual pacing.
-- Per-word karaoke-style captions with estimated timing. Timing remains approximate until forced alignment is connected.
+- Per-word karaoke-style captions with estimated timing, plus import of WordAlign word-level SRT cues for audio-timestamped highlighting.
 - Cinematic scene transitions using cross-dissolve, motion zoom and brief blur.
 - Script presets for technology, psychology and finance.
 - Indonesian browser speech synthesis preview when an Indonesian voice is installed.
