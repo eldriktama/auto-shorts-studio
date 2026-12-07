@@ -503,6 +503,7 @@ $('wordTimingInput').addEventListener('change', async e => {
 $('voiceMode').addEventListener('change', e => $('voUploadBox').classList.toggle('hidden', e.target.value !== 'upload_vo'));
 $('btnPreview').addEventListener('click', startPreview);
 $('btnAutoCreate').addEventListener('click', createFromTopic);
+$('btnRefreshGeminiStatus')?.addEventListener('click', refreshGeminiStatus);
 $('copyGeminiEnv')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText('GEMINI_API_KEY'); $('copyGeminiEnv').textContent = 'Tersalin ✓'; } catch { $('copyGeminiEnv').textContent = 'Salin manual: GEMINI_API_KEY'; } });
 async function refreshGeminiStatus() {
   const status = $('geminiConnectionStatus');

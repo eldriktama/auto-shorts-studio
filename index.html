@@ -62,6 +62,31 @@
         </div>
         <p class="hint">Setelah menyimpan API Key di Vercel, lakukan Redeploy. Jika belum dikonfigurasi, tombol BUATKAN tetap bisa memakai template lokal.</p>
       </div>
+      <div class="gemini-setup" aria-labelledby="geminiSetupTitle">
+        <div class="gemini-setup-head">
+          <strong id="geminiSetupTitle">✨ Koneksi Gemini AI</strong>
+          <span id="geminiConnectionStatus" class="connection-status" role="status" aria-live="polite">Memeriksa backend…</span>
+        </div>
+        <p class="hint">Agar tombol BUATKAN! memakai AI sungguhan, hubungkan Gemini lewat backend. API Key tidak disimpan di browser demi keamanan.</p>
+        <div class="env-key-row">
+          <span>Nama environment variable</span>
+          <code>GEMINI_API_KEY</code>
+          <button type="button" id="copyGeminiEnv" class="btn-chip">Salin</button>
+        </div>
+        <ol class="gemini-steps">
+          <li>Buat API Key di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.</li>
+          <li>Deploy repo ini ke Vercel, lalu buka Project Settings → Environment Variables.</li>
+          <li>Tambahkan <code>GEMINI_API_KEY</code> dan isi dengan API Key milikmu. Jangan kirim key ke chat atau masukkan ke file HTML/JS.</li>
+          <li>Deploy ulang, lalu tekan tombol periksa koneksi di bawah.</li>
+        </ol>
+        <div class="gemini-links">
+          <a href="https://vercel.com/new" target="_blank" rel="noopener noreferrer">Buka Vercel</a>
+          <a href="https://ai.google.dev/gemini-api/docs" target="_blank" rel="noopener noreferrer">Dokumentasi Gemini API</a>
+          <button type="button" id="btnRefreshGeminiStatus" class="btn-chip">↻ Periksa koneksi</button>
+        </div>
+        <p class="hint">Belum deploy backend? Tidak apa-apa. Studio tetap memakai template lokal. Model default: <code>gemini-3.8-flash</code>.</p>
+      </div>
+
       <div class="auto-create-panel">
         <div class="form-group">
           <label for="topicInput">Topik video — cukup tulis satu topik</label>
