@@ -1,18 +1,60 @@
-# ⚡ Auto Shorts Studio (Anime Facts Video Generator)
+# Auto Shorts Studio
 
-Aplikasi web mandiri yang berjalan **100% di browser HP Android** untuk membuat video vertikal (9:16) bergaya *Anime Storytelling / Fakta Unik* secara otomatis.
+Browser-based vertical video maker for short-form storytelling. Runs as a static site; no server or build step is required.
 
-## ✨ Fitur Utama
-- **Cukup Upload Karakter:** Upload 1–5 gambar karakter anime (atau gunakan avatar bawaan jika belum punya).
-- **Auto-Director & Efek Kamera:** Otomatis memberikan gerakan *Punch-In Zoom*, *Screen Shake*, *Panning*, dan *Flash Transition* di setiap pergantian poin.
-- **Built-in Procedural Audio (Web Audio API):** Otomatis menghasilkan musik latar (*beat*) dan efek suara (*Impact*, *Whoosh*, *Pop*) tanpa perlu upload file SFX eksternal.
-- **Dynamic Karaoke Subtitle & Comic Callout:** Teks kuning-putih tebal yang menyala mengikuti narasi, dilengkapi stiker komik (`FAKTA #1`, `SIAP-SIAP!`, dll.) dan ikon topik otomatis.
-- **1-Click Render ke Video:** Langsung merekam kanvas & audio menjadi file video siap unggah ke YouTube Shorts / TikTok / Reels.
+## Current capabilities
 
-## 🚀 Cara Upload ke GitHub & Mengaktifkannya di HP Android
-1. Buat repository baru di akun **GitHub** kamu (misalnya beri nama `auto-shorts-studio`).
-2. Ekstrak file ZIP ini, lalu upload semua isi file (`index.html`, `style.css`, `README.md`, dan folder `js/`) ke repository GitHub tersebut.
-3. Masuk ke menu **Settings** $\rightarrow$ **Pages** di repository GitHub kamu.
-4. Pada bagian **Source / Branch**, pilih `main` lalu klik **Save**.
-5. Tunggu 1 menit hingga muncul link web (contoh: `https://usernamekamu.github.io/auto-shorts-studio/`).
-6. Buka link tersebut di **Google Chrome Android**, upload gambar karaktermu, tulis topik, dan klik **Render & Download Video**!
+- 720 × 1280 (9:16) canvas composition with four visual themes.
+- Upload up to five character images and rotate them across scenes.
+- Automatic scene timing, topic callouts, and camera-style visual pacing.
+- Script presets for technology, psychology, and finance.
+- Preview with Indonesian browser speech synthesis when the device has an Indonesian voice installed.
+- Optional uploaded MP3/WAV voice-over. Uploaded audio is mixed into the exported recording.
+- Procedural background tone and WebM export using Canvas Capture + MediaRecorder.
+- Responsive interface intended for modern desktop and Android Chrome.
+
+## Important audio limitation
+
+Browser speech synthesis is not exposed as a reliable audio track to Canvas/MediaRecorder. Therefore, automatic browser TTS is for preview only and is **not included in exported video**. For a video with narration, choose **Upload VO** and provide a recorded/generated MP3 or WAV file.
+
+The built-in background sound is a simple procedural tone, not a licensed music library or a full sound-effects pack. Use audio you own or are licensed to use for production.
+
+## Run locally
+
+No npm install is required. Serve the folder with any static web server (ES modules may not work from `file://`).
+
+```bash
+python -m http.server 8080
+```
+
+Open `http://localhost:8080`, upload character images, enter one scene per line, preview, and render.
+
+## Deploy to GitHub Pages
+
+1. Open **Settings → Pages**.
+2. Select **Deploy from a branch**.
+3. Select `main` and `/(root)`, then save.
+4. Wait for the Pages deployment and open the published URL.
+
+## Export compatibility
+
+The export format is WebM. Browser/device support varies. If recording is unavailable, update the browser and retry in Chrome. Long videos, very large images, and low-memory phones may fail; use fewer/smaller images and shorter scripts.
+
+## Project structure
+
+- `index.html` — application interface
+- `style.css` — responsive styling
+- `js/autoDirector.js` — script-to-scene planning
+- `js/main.js` — preview, audio routing, canvas rendering, and export
+- `tests/autoDirector.test.js` — scene-planner tests
+
+## Development checks
+
+```bash
+npm test
+npm run check
+```
+
+## Privacy and licensing
+
+Files are processed locally in the browser and are not uploaded by this application. This repository does not bundle third-party images, music, fonts, or proprietary assets. Confirm the rights to any media you add. A repository license must be selected by the owner before others can safely reuse or redistribute the project.
