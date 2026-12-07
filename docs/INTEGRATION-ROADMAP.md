@@ -4,7 +4,7 @@ This document records the staged integration strategy for the three forked repos
 
 ## 1. OpenBone — first integration
 
-Status: adapter implemented in `js/openBoneAdapter.js`.
+Status: adapter implemented in `js/openBoneAdapter.js` and submitted in PR #3.
 
 - Load `.obone` / `.obonb` documents lazily.
 - Resolve separately uploaded rig images by filename.
@@ -16,6 +16,8 @@ Status: adapter implemented in `js/openBoneAdapter.js`.
 Upstream: https://github.com/UXCentury/open-bone
 
 ## 2. WordAlign — second integration
+
+Status: word-level SRT import and karaoke timestamp playback implemented in `js/wordTiming.js` and submitted in PR #4.
 
 Target: a separate Python service/worker, not a Python runtime bundled into the static browser app.
 
@@ -31,10 +33,12 @@ Upstream: https://github.com/ghalymt/word-align
 
 ## 3. brainCUT — third integration
 
+Status: optional GPU transition adapter implemented in `js/brainCutTransitionAdapter.js`; uses the `gl-transitions@1.71.0` package that brainCUT itself uses, and submitted in PR #5.
+
 Target: selectively adapt useful timeline/effect/export concepts or isolated modules.
 
 - Do not replace this static app with the complete SvelteKit editor.
-- First map dependencies and browser support for PixiJS, WebCodecs, Mediabunny and FFmpeg.wasm.
+- The first selective integration uses the MIT shader collection through WebGL; PixiJS, WebCodecs, Mediabunny and FFmpeg.wasm remain candidates for a later editor/export phase.
 - Prefer reusable transition/effect logic with an explicit Canvas fallback.
 - Keep the current MediaRecorder WebM export as a compatibility fallback.
 - Preserve upstream and transitive dependency licence notices.
