@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "node --check js/main.js && node --check js/autoPackage.js && node --check js/autoDirector.js && node --check js/characterAnimator.js && node --check js/openBoneAdapter.js && node --check js/wordTiming.js && node --check js/brainCutTransitionAdapter.js"
+    "check": "node --check js/main.js && node --check js/aiProvider.js && node --check api/generate.js && node --check js/autoPackage.js && node --check js/autoDirector.js && node --check js/characterAnimator.js && node --check js/openBoneAdapter.js && node --check js/wordTiming.js && node --check js/brainCutTransitionAdapter.js"
   }
 }
