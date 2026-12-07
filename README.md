@@ -11,6 +11,7 @@ Browser-based vertical video maker for short-form storytelling. Runs as a static
 - Automatic scene timing, topic callouts and camera-style visual pacing.
 - Per-word karaoke-style captions with estimated timing, plus import of WordAlign word-level SRT cues for audio-timestamped highlighting.
 - Cinematic scene transitions using cross-dissolve, motion zoom and brief blur.
+- One-command topic workflow: generates a hook, Indonesian editorial script, scene lines and target duration from a topic using local templates.
 - Script presets for technology, psychology and finance.
 - Indonesian browser speech synthesis preview when an Indonesian voice is installed.
 - Optional uploaded MP3/WAV voice-over mixed into exported video.
@@ -27,6 +28,15 @@ Browser-based vertical video maker for short-form storytelling. Runs as a static
 6. Reload the page to return to the built-in character fallback.
 
 The OpenBone player is loaded only when a rig is selected. An internet connection is required for this optional feature. Rig scripts and rig audio are disabled in this first integration for predictable playback; the main app retains control of narration, music and SFX.
+
+## One-command workflow
+
+1. Enter a topic in **Topik video** and choose 60, 90 or 120 seconds.
+2. Press **BUATKAN!**. The studio fills the hook and script, sets the target duration and starts a preview.
+3. Edit any wording you want, then render the video.
+4. For narrated export, upload the matching MP3/WAV voice-over and optionally import its WordAlign word-level SRT.
+
+The first implementation uses deterministic local editorial templates for common psychology, technology and finance topics, plus a cautious general-education fallback. It does not call a generative AI model, browse for facts, or invent citations. Review factual statements and add sources before publishing. Browser speech synthesis is preview-only; an uploaded voice-over is still required for narrated exports.
 
 ## Important audio limitation
 
@@ -79,6 +89,7 @@ The export format is WebM. Browser/device support varies. Use current Chrome on 
 ## Project structure
 
 - `index.html` — application interface
+- `js/autoPackage.js` — topic-to-script local editorial templates
 - `js/autoDirector.js` — script-to-scene planning
 - `js/characterAnimator.js` — procedural fallback character
 - `js/openBoneAdapter.js` — optional OpenBone runtime adapter
