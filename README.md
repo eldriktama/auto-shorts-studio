@@ -38,6 +38,23 @@ The OpenBone player is loaded only when a rig is selected. An internet connectio
 
 The first implementation uses deterministic local editorial templates for common psychology, technology and finance topics, plus a cautious general-education fallback. It does not call a generative AI model, browse for facts, or invent citations. Review factual statements and add sources before publishing. Browser speech synthesis is preview-only; an uploaded voice-over is still required for narrated exports.
 
+## Gemini AI script generation
+
+The **BUATKAN!** action first calls the same-origin `/api/generate` serverless endpoint, which sends the topic and target duration to Google's Gemini Developer API. If the endpoint is not deployed, the key is missing, a request is rate-limited, or Gemini returns an error, the browser automatically falls back to the deterministic local editorial templates.
+
+### Configure on Vercel
+
+1. Import this repository into Vercel and deploy it as a Node.js project. The `api/generate.js` file is detected as a serverless function.
+2. In **Project Settings → Environment Variables**, add `GEMINI_API_KEY` with a key created in Google AI Studio.
+3. Optionally set `GEMINI_MODEL`; the default is `gemini-2.5-flash`.
+4. Redeploy after adding or changing environment variables.
+
+Never put the real API key in `index.html`, `js/*.js`, or any client-side setting. The key is read only by the serverless function. The endpoint accepts same-origin POST requests, validates topic/duration, limits requests per server instance, and does not enable Google Search grounding. Hosting providers may need additional persistent rate limiting for a public production deployment.
+
+Google's Gemini API free tier is subject to model availability and rate limits. Free-tier content may be used by Google to improve its products; review Google's current terms before sending sensitive information. If Gemini is unavailable, the local template mode continues to work.
+
+This integration generates the hook and script only. It does not generate voice-over audio, images, factual citations, or the final video. Review factual claims and add reliable sources before publishing.
+
 ## Important audio limitation
 
 Browser speech synthesis is for preview only and is not included reliably in exported video. For exported narration, choose **Upload VO** and provide an MP3 or WAV file.
