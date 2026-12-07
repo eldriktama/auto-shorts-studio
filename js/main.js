@@ -165,7 +165,10 @@ async function renderVideo() {
     }
     if (state.audio) {
       if (!state.mediaSource) state.mediaSource = audioCtx.createMediaElementSource(state.audio);
-      state.mediaSource.connect(destination); state.mediaSource.connect(audioCtx.destination);
+      // Disconnect the previous render destination before routing this render.
+      state.mediaSource.disconnect();
+      state.mediaSource.connect(destination);
+      state.mediaSource.connect(audioCtx.destination);
     }
     const canvasStream = canvas.captureStream(30);
     mediaStream = new MediaStream([...canvasStream.getVideoTracks(), ...destination.stream.getAudioTracks()]);
