@@ -5,8 +5,10 @@ Browser-based vertical video maker for short-form storytelling. Runs as a static
 ## Current capabilities
 
 - 720 × 1280 (9:16) canvas composition with four visual themes.
-- Upload up to five character images and rotate them across scenes.
+- Built-in procedural 2D cartoon character with articulated arms/legs, body bounce, blinking eyes, and animated mouth; optional uploaded character images can be used as scene artwork (uploaded images are not automatically rigged).
 - Automatic scene timing, topic callouts, and camera-style visual pacing.
+- Per-word karaoke-style captions, highlighted progressively using estimated word timing across each scene. Timing is approximate because this browser-only version does not perform speech recognition/forced alignment.
+- Cinematic scene transitions using cross-dissolve, motion zoom, and a brief blur blend.
 - Script presets for technology, psychology, and finance.
 - Preview with Indonesian browser speech synthesis when the device has an Indonesian voice installed.
 - Optional uploaded MP3/WAV voice-over. Uploaded audio is mixed into the exported recording.
@@ -45,6 +47,7 @@ The export format is WebM. Browser/device support varies. If recording is unavai
 - `index.html` — application interface
 - `style.css` — responsive styling
 - `js/autoDirector.js` — script-to-scene planning
+- `js/characterAnimator.js` — procedural articulated 2D character rig
 - `js/main.js` — preview, audio routing, canvas rendering, and export
 - `tests/autoDirector.test.js` — scene-planner tests
 
