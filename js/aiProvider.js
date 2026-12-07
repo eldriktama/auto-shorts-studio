@@ -70,10 +70,15 @@ export async function generateWithGemini(topic, options = {}) {
       body: JSON.stringify({ topic: cleanTopic, duration })
     });
   } catch {
-    throw new Error('Backend Gemini tidak tersedia. Memakai template lokal.');
+    throw new Error('Tidak dapat menjangkau backend Vercel. Periksa koneksi internet dan alamat backend.');
   }
 
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || 'Gemini gagal (' + response.status + '). Memakai template lokal.');
+  if (!response.ok) {
+    const detail = payload.error || 'Permintaan Gemini gagal.';
+    if (response.status === 429) throw new Error('Gemini sedang sibuk atau kuota sementara tercapai. Tunggu sebentar lalu coba lagi. Detail: ' + detail);
+    if (response.status >= 500) throw new Error('Layanan Gemini sedang bermasalah. Coba lagi beberapa saat. Detail: ' + detail);
+    throw new Error(detail + ' (HTTP ' + response.status + ')');
+  }
   return normalizeAiPackage(payload, cleanTopic, duration);
 }
