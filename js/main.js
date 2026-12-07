@@ -28,6 +28,7 @@ function roundedRect(x, y, w, h, r, fill) {
 }
 
 function drawCover(time = 0) {
+  const previousAlpha = ctx.globalAlpha;
   const theme = $('themeStyle').value;
   const palettes = {
     cyber: ['#080b20', '#30206b', '#05c7ff'],
@@ -40,7 +41,7 @@ function drawCover(time = 0) {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   ctx.globalAlpha = 0.12; ctx.strokeStyle = accent; ctx.lineWidth = 2;
   for (let i = 0; i < 13; i++) { const x = (i * 83 + time * 8) % W; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x - 250, H); ctx.stroke(); }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = previousAlpha;
   const glow = ctx.createRadialGradient(W * .5, H * .38, 20, W * .5, H * .38, 600);
   glow.addColorStop(0, accent + '33'); glow.addColorStop(1, 'transparent');
   ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
