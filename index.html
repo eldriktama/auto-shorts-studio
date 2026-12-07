@@ -19,7 +19,20 @@
         <span class="badge">1</span>
         <h2>Upload Karakter Utama</h2>
       </div>
-      <p class="hint">Tanpa upload, studio memakai karakter kartun 2D vektor dengan kepala, badan, tangan, kaki, kedipan mata, dan gerak mulut yang dianimasikan. Kamu juga bisa upload hingga 5 gambar pose; gambar upload akan dipakai sebagai visual adegan, bukan rig karakter.</p>
+      <p class="hint">Upload rig OpenBone (.obone/.obonb) untuk karakter 2D bertulang. Jika rig memakai gambar eksternal, pilih juga file gambar asetnya. Gambar karakter biasa tetap tersedia; tanpa upload, studio memakai karakter kartun prosedural.</p>
+      <div class="form-group">
+        <label class="file-drop" for="openBoneInput">
+          <span id="openBoneLabel">🦴 Pilih Rig OpenBone (.obone / .obonb)</span>
+          <input type="file" id="openBoneInput" accept=".obone,.obonb,application/json,application/octet-stream" />
+        </label>
+      </div>
+      <div class="form-group">
+        <label class="file-drop small" for="openBoneAssetsInput">
+          <span id="openBoneAssetsLabel">🖼️ Pilih gambar aset rig (jika diperlukan)</span>
+          <input type="file" id="openBoneAssetsInput" accept="image/*" multiple />
+        </label>
+      </div>
+      <p class="hint" id="openBoneStatus" role="status">Runtime OpenBone dimuat saat rig dipilih. Koneksi internet diperlukan untuk fitur ini.</p>
       <label class="file-drop" for="charInput">
         <span id="charLabel">📁 Pilih Gambar Karakter (Bisa Lebih dari 1)</span>
         <input type="file" id="charInput" accept="image/*" multiple />
@@ -122,7 +135,7 @@ Sudah tahu sekarang? Besok kita bahas apa lagi? Follow aku ya!</textarea>
   </main>
 
   <footer class="app-footer">
-    <p>100% Client-Side Engine • Berjalan langsung di Browser Android</p>
+    <p>Browser-based Studio • Rendering lokal di perangkat</p>
   </footer>
 
   <script type="module" src="js/main.js"></script>
