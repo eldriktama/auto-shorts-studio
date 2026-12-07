@@ -49,7 +49,7 @@ export default async function handler(req, res) {
   if (!topic) return send(res, 400, { error: 'Topik wajib diisi.' });
   if (![60, 90, 120].includes(duration)) return send(res, 400, { error: 'Durasi harus 60, 90, atau 120 detik.' });
 
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
   const prompt = [
     'Kamu adalah penulis naskah video pendek FAP berbahasa Indonesia.',
     'Audiens muda. Gaya fun, lincah, mudah dipahami, sedikit humor yang tidak merendahkan.',
@@ -57,6 +57,8 @@ export default async function handler(req, res) {
     'Buat naskah untuk video vertikal 9:16 berdurasi sekitar ' + duration + ' detik.',
     'Topik: ' + topic,
     'Buat hook singkat yang kuat dan 7 sampai 11 baris adegan. Setiap baris akan menjadi satu adegan.',
+    'Masukkan kalimat pembuka FAP pada awal naskah: Halo warga gemes, FAP bercerita di sini, hari ini kita membahas…',
+    'Akhiri naskah dengan kalimat khas: UDAH PUASKAN? BESOK KITA BAHAS APALAGI? FOLLOW AKU YA!',
     'Sisipkan transisi naratif yang enak didengar. Hindari pengulangan dan kalimat terlalu panjang.',
     'Untuk psikologi/kesehatan, gunakan bahasa edukatif dan tidak mendiagnosis. Jangan memberi klaim medis absolut.',
     'Jangan mengarang statistik, kutipan, penelitian, nama ahli, tanggal, atau sumber. Jika klaim perlu verifikasi, tulis dengan hati-hati dan beri catatan verifikasi.',
