@@ -1,5 +1,4 @@
 import { buildStoryboard } from './autoDirector.js';
-import { createAutoPackage } from './autoPackage.js';
 import { generateWithGemini, getGeminiApiBaseUrl, getGeminiApiEndpoint, setGeminiApiBaseUrl } from './aiProvider.js';
 import { drawCharacter } from './characterAnimator.js';
 import { createOpenBoneCharacter } from './openBoneAdapter.js';
