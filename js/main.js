@@ -363,6 +363,9 @@ async function loadOpenBone(file) {
 }
 
 function loadVoice(file) {
+  state.wordTimings = [];
+  $('wordTimingLabel').textContent = '⏱️ Import subtitle WordAlign (word-level .srt)';
+  $('wordTimingStatus').textContent = 'Audio voice-over berubah. Import ulang SRT WordAlign yang dibuat dari audio ini.';
   if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
   state.audioUrl = URL.createObjectURL(file);
   if (state.audio) { state.audio.pause(); state.audio.removeAttribute('src'); }
