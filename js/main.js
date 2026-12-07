@@ -1,5 +1,6 @@
 import { buildStoryboard } from './autoDirector.js';
 import { createAutoPackage } from './autoPackage.js';
+import { generateWithGemini } from './aiProvider.js';
 import { drawCharacter } from './characterAnimator.js';
 import { createOpenBoneCharacter } from './openBoneAdapter.js';
 import { parseWordTimingSrt } from './wordTiming.js';
@@ -243,7 +244,17 @@ function makeTimeline(duration = null) {
 
 async function createFromTopic() {
   try {
-    const pack = createAutoPackage($('topicInput').value, { duration: $('targetDuration').value });
+    const topic = $('topicInput').value;
+    const duration = $('targetDuration').value;
+    let pack;
+    let generationMode;
+    try {
+      pack = await generateWithGemini(topic, { duration });
+      generationMode = 'Gemini aktif';
+    } catch (aiError) {
+      pack = createAutoPackage(topic, { duration });
+      generationMode = 'Template lokal aktif — ' + (aiError?.message || 'Gemini belum tersedia');
+    }
     stopPreview();
     if (state.audio) { state.audio.pause(); state.audio.removeAttribute('src'); state.audio.load(); }
     state.mediaSource?.disconnect();
@@ -266,7 +277,7 @@ async function createFromTopic() {
     $('themeStyle').value = pack.category === 'Teknologi' ? 'emerald' : pack.category === 'Keuangan' ? 'sunset' : 'cyber';
     $('downloadArea').classList.add('hidden');
     if (state.objectUrl) { URL.revokeObjectURL(state.objectUrl); state.objectUrl = null; }
-    $('autoPackageStatus').textContent = pack.notice + ' Kategori: ' + pack.category + '. Preview akan dimulai otomatis.';
+    $('autoPackageStatus').textContent = generationMode + '. ' + pack.notice + ' Kategori: ' + pack.category + '. Preview akan dimulai otomatis.';
     setStatus('Naskah dan storyboard siap');
     await startPreview();
   } catch (error) {
