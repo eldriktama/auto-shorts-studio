@@ -14,7 +14,7 @@ Browser-based vertical video maker for short-form storytelling. Runs as a static
 - Script presets for technology, psychology and finance.
 - Indonesian browser speech synthesis preview when an Indonesian voice is installed.
 - Optional uploaded MP3/WAV voice-over mixed into exported video.
-- Procedural background tone and WebM export using Canvas Capture + MediaRecorder.
+- Optional GPU transitions from the gl-transitions collection used by brainCUT, with a 2D crossfade fallback when WebGL or the network is unavailable.\n- Procedural background tone and WebM export using Canvas Capture + MediaRecorder.
 - Responsive interface intended for modern desktop and Android Chrome.
 
 ## OpenBone character workflow
