@@ -108,12 +108,27 @@ const PACKS = [
   }
 ];
 
+const GENERAL_PACK = {
+  category: 'Edukasi',
+  hook: () => 'TOPIK INI PERLU KAMU PAHAMI!',
+  scenes: [
+    (t) => `Sebelum membahas ${t}, kita perlu memahami dulu arti dan konteksnya, bukan hanya ikut-ikutan judul yang ramai.`,
+    (t) => `Pertanyaan pertama tentang ${t} adalah: apa yang sudah diketahui, dan bagian mana yang masih perlu diperiksa?`,
+    () => 'Pisahkan informasi yang punya sumber jelas dari opini, dugaan, atau cerita yang belum bisa diverifikasi.',
+    () => 'Cari penjelasan dari lebih dari satu sumber tepercaya, lalu perhatikan apakah konteksnya benar-benar sama.',
+    () => 'Jangan buru-buru mengambil kesimpulan dari satu contoh, karena pengalaman seseorang belum tentu berlaku untuk semua orang.',
+    () => 'Kalau menemukan informasi baru, periksa tanggal, pembuat, bukti pendukung, dan tujuan kontennya.',
+    () => 'Gunakan informasi yang sudah diperiksa untuk mengambil keputusan yang masuk akal sesuai keadaanmu.',
+    (t) => `Itulah cara awal memahami ${t} dengan lebih kritis. Selalu cek sumber sebelum membagikan informasi.`
+  ]
+};
+
 const cleanTopic = (topic) => String(topic || '').trim().replace(/\s+/g, ' ').slice(0, 100);
 
 export function createAutoPackage(topic, options = {}) {
   const normalized = cleanTopic(topic);
   if (!normalized) throw new Error('Masukkan topik video terlebih dahulu.');
-  const pack = PACKS.find((item) => item.match.test(normalized)) || PACKS[0];
+  const pack = PACKS.find((item) => item.match.test(normalized)) || GENERAL_PACK;
   const hook = pack.hook(normalized);
   const scenes = pack.scenes.map((makeLine) => makeLine(normalized));
   scenes.push('Kalau kamu pernah mengalami hal ini, tulis pendapatmu di komentar. Follow FAP untuk cerita dan psikologi berikutnya!');
